@@ -204,8 +204,8 @@
             <option value="" data-i18n="custom">手填</option>
           </select>
         </div>
-        <div><label for="decider"><span data-i18n="dec">Decider</span><span class="tip" data-i18n-tip="dect" data-tip="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;vendor&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。">?</span></label><input id="decider" value="structured:&lt;vendor&gt;" data-i18n-ph="decph" placeholder="local / openai:gpt-6-luna / structured:&lt;vendor&gt;"
-          data-i18n-t="dect" title="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;vendor&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。"></div>
+        <div><label for="decider"><span data-i18n="dec">Decider</span><span class="tip" data-i18n-tip="dect" data-tip="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;整段 provider spec（含 model）&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。">?</span></label><input id="decider" value="" data-i18n-ph="decph" placeholder="留空 fallback / local / openai:…"
+          data-i18n-t="dect" title="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;整段 provider spec（含 model）&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。"></div>
         <div><label for="stt"><span data-i18n="stt">STT</span><span class="tip" data-i18n-tip="sttt" data-tip="语音转文字后端；留空用 freefall 默认。">?</span></label><input id="stt" data-i18n-ph="sttph" placeholder="留空用默认"
           data-i18n-t="sttt" title="语音转文字后端；留空用 freefall 默认。"></div>
       </div>
@@ -270,7 +270,7 @@ const STR = {
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
     vend:'预设 vendor', vendt:'只改写 provider 串冒号前的 vendor 半段、保留模型半段；选「手填」则不动。用来快速换实现而不必重打模型名。', custom:'手填',
-    dec:'Decider', dect:'安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:<vendor> 用自家 provider。留空自动 fallback 到 structured:<该档案 provider>。', decph:'local / openai:gpt-6-luna / structured:<vendor>',
+    dec:'Decider', dect:'安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:<整段 provider spec（含 model）> 用自家 provider。留空自动 fallback 到 structured:<该档案 provider>。', decph:'留空 fallback / local / openai:gpt-6-luna',
     stt:'STT', sttt:'语音转文字后端；留空用 freefall 默认。', sttph:'留空用默认',
     bu:'Base URL 覆盖', but:'覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。',
     key:'API Key', keyt:'该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。', keyph:'这个 provider 的 key，留空=不设置',
@@ -295,7 +295,7 @@ const STR = {
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
     vend:'Vendor preset', vendt:'rewrites only the vendor half of the provider string, keeps the model half; 手填/custom leaves it alone.', custom:'custom',
-    dec:'Decider', dect:'safety-gate backend: local offline regex, openai calls a model, structured:<vendor> uses your own provider. blank falls back to structured:<this profile provider>.', decph:'local / openai:gpt-6-luna / structured:<vendor>',
+    dec:'Decider', dect:'safety-gate backend: local offline regex, openai calls a model, structured:<full provider spec> uses your own provider. blank falls back to structured:<this profile provider>.', decph:'blank fallback / local / openai:gpt-6-luna',
     stt:'STT', sttt:'speech-to-text backend; blank uses the freefall default.', sttph:'blank = default',
     bu:'Base URL override', but:'override this provider api base url (e.g. your own proxy); blank uses the vendor default.',
     key:'API Key', keyt:'this provider api key. kept in memory only, injected as env at spawn; refill after a manager restart.', keyph:'this provider key, blank = unset',
@@ -475,10 +475,9 @@ async function delProfile() {
 function newProfile() {
   cur = null; draft = true;
   ['pname','provider','stt','baseurls','pkey'].forEach(i => $(i).value = '');
-  // A new profile starts on the default decider format, not an empty field.
-  $('decider').value = 'structured:<vendor>';
+  // Decider starts blank; the brain falls back to structured:<provider>.
+  $('decider').value = '';
   $('sport').value = 8765;
-  syncDecider();
   render(); $('pname').focus();
 }
 
@@ -584,17 +583,8 @@ const PVEND = ['openai', 'anthropic', 'gemini', 'openrouter', 'deepseek', 'verce
   for (const v of PVEND) sel.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`);
 })();
 
-// Decider auto-tracks the provider: while the field is empty or still on the
-// structured: form, keep it at structured:<vendor> of the current provider.
-// An explicit local / openai:… value is left alone.
-function syncDecider() {
-  const p = $('provider').value.trim();
-  const v = p.includes(':') ? p.slice(0, p.indexOf(':')) : p;
-  const d = $('decider').value.trim();
-  if (!v) return;
-  if (d === '' || d.startsWith('structured:')) $('decider').value = 'structured:' + v;
-}
-if (typeof $('provider').addEventListener === 'function') $('provider').addEventListener('input', syncDecider);
+// Decider no longer auto-tracks the provider: blank means the brain falls
+// back to structured:<this profile's provider spec> at serve start.
 
 // Tip icons: hover shows via CSS; click pins/unpins for touch and slow readers.
 if (typeof document.addEventListener === 'function') document.addEventListener('click', e => {

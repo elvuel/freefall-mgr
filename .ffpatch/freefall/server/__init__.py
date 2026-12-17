@@ -168,7 +168,10 @@ class Hub:
                     SyntaxError,
                     struct.error,
                     OSError,
-                ):
+                ) as exc:
+                    import traceback
+
+                    traceback.print_exc()
                     await s.emit(
                         "error",
                         code="bad_event",
