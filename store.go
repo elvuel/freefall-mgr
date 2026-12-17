@@ -223,7 +223,7 @@ func (m *Manager) Env(p Profile) []string {
 	// A patched freefall copy next to the exe shadows the installed package,
 	// so brain-side fixes land without touching Program Files.
 	if exe, err := os.Executable(); err == nil {
-		if p := filepath.Join(filepath.Dir(exe), ".ffpatch"); dirExists(p) {
+		if p := patchDirOr(exe); p != "" {
 			env = append(env, "PYTHONPATH="+p)
 		}
 	}

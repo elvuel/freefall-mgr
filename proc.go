@@ -5,7 +5,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -87,6 +89,28 @@ func pump(p *Proc, r io.Reader) {
 	}
 }
 
+// patchDirOr returns the .ffpatch dir next to the exe, or "" when absent.
+func patchDirOr(exe string) string {
+	p := filepath.Join(filepath.Dir(exe), ".ffpatch")
+	if dirExists(p) {
+		return p
+	}
+	return ""
+}
+
+// patchDir is patchDirOr for callers that do not have the exe path.
+func patchDir() (string, bool) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", false
+	}
+	p := patchDirOr(exe)
+	if p == "" {
+		return "", false
+	}
+	return p, true
+}
+
 // StartServe launches `freefall serve` for a profile. The profile's TOML is
 // written next to the process so --config can point at it.
 func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
@@ -109,7 +133,19 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 	if cfgPath != "" {
 		args = append(args, "--config", cfgPath)
 	}
-	pr, err := m.spawn("serve", fmt.Sprintf("serve :%d %s", p.Port, p.Provider), m.bins.Brain, args, m.Env(p))
+	execPath, spawnArgs := m.bins.Brain, args
+	// 0.3.0's bundled python ships a ._pth, which puts it in isolated mode
+	// and ignores PYTHONPATH — so the .ffpatch shadow no longer takes. When
+	// the patch dir exists, skip brain.cmd and boot the bundled python with
+	// a bootstrap that inserts .ffpatch at the head of sys.path.
+	if pd, ok := patchDir(); ok {
+		py := filepath.Join(filepath.Dir(m.bins.Brain), "brain", "python", "python.exe")
+		boot := fmt.Sprintf("import sys,runpy;sys.path.insert(0,%q);sys.argv=[%q]+sys.argv[1:];runpy.run_module(%q,run_name=%q)",
+			pd, "freefall", "freefall.cli", "__main__")
+		// brain.cmd appends `serve` itself; the bootstrap must too.
+		execPath, spawnArgs = py, append([]string{"-c", boot, "serve"}, args...)
+	}
+	pr, err := m.spawn("serve", fmt.Sprintf("serve :%d %s", p.Port, p.Provider), execPath, spawnArgs, m.Env(p))
 	if err == nil {
 		m.mu.Lock()
 		m.brainSeq++
@@ -154,14 +190,14 @@ func bringToFront(name string) {
 }
 
 func (m *Manager) StartRun(p Profile, text string, mode string, priv string, seconds int) (*Proc, error) {
-	if mode != "background" && mode != "drive" {
+	if mode != "background" && mode != "drive" && mode != "guide" {
 		mode = "dry-run"
 	}
 	if mode == "background" {
 		// Windows background refuses modifier shortcuts and drive mode has no
 		// consent flow here, so tell the planner to stay off modifiers.
 		orig := text
-		text += "\n（约束：background 模式不支持带修饰键的快捷键，禁用 ctrl+l/ctrl+t/ctrl+w 等；地址栏用点击或元素定位聚焦；type 文本不要带换行符；每次点击/输入前先 focus 目标 app 的窗口，否则报 off_target_window；若该 app 有多个窗口，只操作带黄边框的 private 窗口；必须把任务的所有步骤做完才结束，不要中途 stop）"
+		text += "\n（约束：background 模式不支持带修饰键的快捷键，禁用 ctrl+l/ctrl+t/ctrl+w 等；地址栏用点击或元素定位聚焦；type 文本不要带换行符；不要用 focus 命令（background 下报 background_focus），用坐标点击，坐标须落在目标窗口内，否则报 off_target_window；若该 app 有多个窗口，只操作带黄边框的 private 窗口；必须把任务的所有步骤做完才结束，不要中途 stop）"
 		// Save-like tasks truncate silently without an explicit confirm step.
 		if strings.ContainsAny(orig, "保存导出下载另存") {
 			text += "：最后必须点击对话框里的确认/保存按钮，没点就不算完成"
@@ -171,9 +207,12 @@ func (m *Manager) StartRun(p Profile, text string, mode string, priv string, sec
 		"--brain", fmt.Sprintf("ws://127.0.0.1:%d/v1/session", p.Port),
 		"--mode", mode,
 		"--text", text,
+		// 0.3.0's client asks for yes before the first frame; with no
+		// terminal attached nobody can answer, so accept up front.
+		"--yes",
 	}
-	// NOTE: --yes exists in the client source but the installed binary predates
-	// it and rustc crashes on this box, so the gate is bypassed brain-side
+	// NOTE: --yes is passed above; the 0.2.0 binary lacked it and rustc
+	// crashed on this box, which is why the gate was bypassed brain-side
 	// instead (see .ffpatch gate.py FAST_VERBS).
 	// Background acts on one bound app; without --private every acting line is
 	// refused with no_target_app. Only meaningful in live mode. The client

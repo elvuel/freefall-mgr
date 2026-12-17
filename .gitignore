@@ -11,3 +11,4 @@ ffmgr
 mmm/
 
 # 运行时状态在用户配置目录（<配置目录>/freefall-mgr/），不在仓库内.impeccable/review/
+__pycache__/

@@ -158,8 +158,9 @@ curl -X POST http://127.0.0.1:7878/api/run \
 
 Body fields:
 - `text` — the task, required in practice (empty is a 400 from the UI layer).
-- `mode` — `dry-run` | `background` | `drive`. Blank maps to dry-run.
-  `drive` fails on the headless client ("needs the app's consent flow").
+- `mode` — `dry-run` | `background` | `guide` | `drive`. Blank maps to
+  dry-run. `guide` shows the plan without typing. `drive` fails on the
+  headless client ("needs the app's consent flow").
 - `private` — the app background/drive binds to; maps to the client's
   `--private`. Ignored in dry-run. The app must be open; the manager launches
   and foregrounds it first.

@@ -1,8 +1,15 @@
 # freefall-mgr
 
-> Built on **freefall 0.2.0 (Windows)**. This is a toy: a way to feel out
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)
+![deps](https://img.shields.io/badge/deps-none-555?style=flat)
+![freefall](https://img.shields.io/badge/freefall-0.2.0%20~%200.3.0-4A90D9?style=flat)
+![license](https://img.shields.io/badge/license-MIT-green?style=flat)
+![stars](https://img.shields.io/github/stars/elvuel/freefall-mgr?style=flat)
+![last commit](https://img.shields.io/github/last-commit/elvuel/freefall-mgr?style=flat)
+
+> Built on **freefall 0.2.0 ~ 0.3.0 (Windows)**. This is a toy: a way to feel out
 > freefall, not a product. May freefall keep getting better.
-> 基于 **freefall 0.2.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
+> 基于 **freefall 0.2.0 ~ 0.3.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
 
 Local control panel for Freefall: start and stop multiple brains, switch agent
 config profiles, fire one-shot tasks or a sequential queue. Single binary, no
@@ -131,9 +138,13 @@ questions go to your own provider with no extra key. An explicit decider wins.
 ## Patch mechanism and the troubleshooting chain
 
 Brain-side fixes live in `.ffpatch/` next to the exe (a writable copy of the
-installed package); `Env` injects `PYTHONPATH` when it exists, shadowing the
-install. After elevation the copy can be promoted over site-packages and the
-patch retires. **After editing .ffpatch delete every `__pycache__` under it**,
+installed package). Since 0.3.0 the bundled python ships a `python313._pth`,
+which puts the interpreter in isolated mode and ignores `PYTHONPATH`, so the
+manager no longer relies on it: when `.ffpatch` exists it spawns the bundled
+`brain/python/python.exe` with a `-c` bootstrap that inserts `.ffpatch` at the
+front of `sys.path` and runs `freefall.cli` with `serve` appended explicitly.
+After elevation the copy can be promoted over site-packages and the patch
+retires. **After editing .ffpatch delete every `__pycache__` under it**,
 or stale pyc silently wins. Currently carried: the gate skips the "focused
 element is unknown" floor in mutating mode, and `FAST_VERBS` includes `type`;
 the `CMD`/`GATE`/`DENIED` stderr traces in dispatch/gate are diagnostics.

@@ -1,8 +1,15 @@
 # freefall-mgr
 
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)
+![deps](https://img.shields.io/badge/deps-none-555?style=flat)
+![freefall](https://img.shields.io/badge/freefall-0.2.0%20~%200.3.0-4A90D9?style=flat)
+![license](https://img.shields.io/badge/license-MIT-green?style=flat)
+![stars](https://img.shields.io/github/stars/elvuel/freefall-mgr?style=flat)
+![last commit](https://img.shields.io/github/last-commit/elvuel/freefall-mgr?style=flat)
+
 English: [README.md](README.md).
 
-> 基于 **freefall 0.2.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
+> 基于 **freefall 0.2.0 ~ 0.3.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
 
 Freefall 的本地管理界面：启停多个 brain、切换 agent 配置档案、发一次性任务或连续队列。
 单二进制、无外部依赖、只绑 127.0.0.1。
@@ -86,7 +93,7 @@ brain 跑一条任务时，会对每个步骤/命令提一些有界、类型化�
 
 ## 补丁机制与排障链
 
-brain 侧的修复走 exe 旁的 `.ffpatch/`（安装版整包拷贝），`Env` 检测到就注入 `PYTHONPATH` 遮蔽安装版；提权后可整份覆盖回 site-packages 即毕业。**改完 .ffpatch 必须删其下所有 `__pycache__`**，否则 stale pyc 让补丁静默不生效。当前承载：gate 在 mutating 模式跳过 "focused element is unknown" floor、`FAST_VERBS` 加 `type`；dispatch/gate 的 `CMD`/`GATE`/`DENIED` stderr 轨迹是诊断手段。
+brain 侧的修复走 exe 旁的 `.ffpatch/`（安装版整包拷贝）。0.3.0 起捆绑 python 带 `python313._pth`，解释器进 isolated 模式、`PYTHONPATH` 被忽略，所以管理器不再依赖它：检测到 `.ffpatch` 就用捆绑的 `brain/python/python.exe` 加 `-c` bootstrap，把 `.ffpatch` 插到 `sys.path` 最前并显式补 `serve` 跑 `freefall.cli`；提权后可整份覆盖回 site-packages 即毕业。**改完 .ffpatch 必须删其下所有 `__pycache__`**，否则 stale pyc 让补丁静默不生效。当前承载：gate 在 mutating 模式跳过 "focused element is unknown" floor、`FAST_VERBS` 加 `type`；dispatch/gate 的 `CMD`/`GATE`/`DENIED` stderr 轨迹是诊断手段。
 
 一次「打开/写入/保存」跑不通的完整追因，按顺序：
 

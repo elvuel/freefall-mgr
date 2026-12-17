@@ -146,8 +146,9 @@ curl -X POST http://127.0.0.1:7878/api/run \
 
 Body 字段：
 - `text` —— 任务；实践上必填（空在 UI 层 400）。
-- `mode` —— `dry-run` | `background` | `drive`。留空当 dry-run。`drive` 在
-  headless 客户端上失败（"needs the app's consent flow"）。
+- `mode` —— `dry-run` | `background` | `guide` | `drive`。留空当 dry-run。
+  `guide` 只展示不输入。`drive` 在 headless 客户端上失败（"needs the app's
+  consent flow"）。
 - `private` —— background/drive 绑的 app；映射客户端 `--private`。dry-run
   忽略。app 必须已开；管理器会先拉起并顶到前台。
 - `brain` —— `bn-N` 句柄或档案名；留空用当前档案。未知句柄 400 没有这个 brain。
