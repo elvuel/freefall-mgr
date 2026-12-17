@@ -1,101 +1,170 @@
 # freefall-mgr
 
-Freefall 的本地管理界面：启停多个 brain、切换 agent 配置档案、发一次性任务或连续队列。
-单二进制、无外部依赖、只绑 127.0.0.1。
+Local control panel for Freefall: start and stop multiple brains, switch agent
+config profiles, fire one-shot tasks or a sequential queue. Single binary, no
+external dependencies, binds 127.0.0.1 by default.
 
 ```
 go build -o freefall-mgr.exe .
-./freefall-mgr.exe            # 打开 http://127.0.0.1:7878
+./freefall-mgr.exe            # opens http://127.0.0.1:7878
 ```
 
-参数：`-addr` 监听地址，`-brain` / `-client` 指定两个可执行文件，`-open=false` 不开浏览器。
-复现与结构见 [REPRODUCE.md](REPRODUCE.md)。
+Flags: `-addr` listen address, `-brain` / `-client` to point at the two
+executables, `-open=false` to skip the browser. Reproduction and structure:
+[REPRODUCE.md](REPRODUCE.md). 中文版：[README.zh.md](README.zh.md).
 
-## 两个可执行文件，不是一个
+## Two executables, not one
 
-Freefall 在 Windows 上装的是两个程序，容易当成一个：
+Freefall installs two programs on Windows and they are easy to confuse:
 
-| | 路径 | 是什么 |
+| | path | what it is |
 |---|---|---|
-| 大脑 | `<安装目录>/freefall-brain.cmd` | 捆绑的 python 跑 `-m freefall.cli serve`，监听 ws |
-| 客户端 | `<安装目录>/bin/freefall-windows.exe` | 抓屏、读无障碍、注入输入 |
+| brain | `<install>/freefall-brain.cmd` | bundled python runs `-m freefall.cli serve`, listens on ws |
+| client | `<install>/bin/freefall-windows.exe` | captures screens, reads accessibility, injects input |
 
-`freefall-brain.cmd` 自己已经带了 `serve`，所以传参时不要再写 `serve`。客户端不是大脑：它要连一个正在跑的 brain，所以**一次性任务前得先启动 brain**。两个路径都自动寻找，找不到才回退到 PATH。
+`freefall-brain.cmd` already appends `serve`, so never pass `serve` yourself.
+The client is not the brain: it connects to a running brain, so **a brain must
+be up before a one-shot task**. Both paths are auto-detected, PATH is the
+fallback.
 
-## 界面
+## The UI
 
-- **左列**：档案区 + 「Brain列表」。Brain列表只列**在跑**的脑，每行带编号 `bn-N`、随机显示名、端口和停止按钮。
-- **主体**：导入、Agent 配置（档案表单）、控制（serve 端口 + 启动/停止 brain）、输出（按脑分节）、连续运行队列。
-- **控制行**：serve 端口是 brain 启动参数，不在档案表单里；默认 8765。
-- **队列**：一行一个任务依次跑；失败行（task stopped / ok=false / bad_command）自动重试至多 3 次。
+- **Left column**: profiles + the brain list. The list shows only **running**
+  brains, each row with its `bn-N` handle, random display name, port and stop.
+- **Body**: import, agent config (profile form), launch pad, log (sectioned per
+  brain), run queue.
+- **Launch row**: mode (dry-run / background / drive), bind app, turns, seconds
+  budget, brain picker — each with a label and a tip icon.
+- **Queue**: one task per line, run in order; failed lines (task stopped /
+  ok=false / bad_command) retry up to 3 times.
+- **Log**: copy and clear buttons sit above the log box.
 
-## 配置分两半
+## Config splits in two
 
-- **档案**（provider / decider / stt / 最大轮数 / base url 覆盖）存在
-  `<配置目录>/freefall-mgr/profiles.json`，启动时写成 per-profile TOML 用 `--config` 传给 freefall。
-- **api key 不进这个文件**。freefall 的设计是 key 只在调用时从环境变量读、永不落盘，所以本程序也只在内存里存，spawn 子进程时注入环境。**重启 freefall-mgr 就要重填**，切换档案同理。
+- **Profiles** (provider / decider / stt / base url override) live in
+  `<config dir>/freefall-mgr/profiles.json`; at start each is written to a
+  per-profile TOML passed to freefall via `--config`.
+- **API keys never enter that file.** Freefall's design reads keys from env at
+  call time and never stores them, so this program keeps them in memory only
+  and injects them into the child env at spawn. **Restarting freefall-mgr
+  means refilling**, switching profiles likewise.
 
-常见变量名：`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY`、`OPENROUTER_API_KEY`、`DEEPSEEK_API_KEY`。
+Common variable names: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`.
 
-brain 环境变量由 `Env(p)` 统一拼：档案 key 按 vendor 注入、`PYTHONIOENCODING=utf-8`、
-`FREEFALL_MAX_TURNS`（档案值，留空默认 100；背景模式原生只有 6 轮）、以及存在时的 `.ffpatch` 注入。
+Brain env is assembled by `Env(p)`: the profile's key injected per vendor,
+`PYTHONIOENCODING=utf-8`, `FREEFALL_MAX_TURNS` (profile value, default 100;
+background mode natively allows only 6), and `.ffpatch` when present.
 
-## 就绪判定
+## Readiness
 
-不用「进程还活着」当就绪，而是等 brain 自己打印 `brain listening on ws://...`。启动慢时这点区别很重要。
+Readiness is not "the process is alive": we wait for the brain to print
+`brain listening on ws://...`. The difference matters when start is slow.
 
 ## API
 
-`GET /api/state`、`POST /api/profiles`、`DELETE /api/profiles?name=`、`POST /api/activate?name=`、
-`POST /api/keys`、`POST /api/serve/start?name=&port=`、`POST /api/serve/stop`、`POST /api/run`。
+`GET /api/state`, `POST /api/profiles`, `DELETE /api/profiles?name=`,
+`POST /api/activate?name=`, `POST /api/keys`, `POST /api/serve/start?name=&port=`,
+`POST /api/serve/stop`, `POST /api/run`, `POST /api/log/clear`, `GET /api/import`.
 
-## 绑定模型：brain 与 run
+## Binding model: brain vs run
 
-- brain = 一个规划服务，不绑 app。
-- run（task） = 一个客户端进程，带一个 `--private`（或 none）。
-- 一个 brain 可以同时挂多个 run，各绑各的 app。
+- brain = a planning service, bound to no app.
+- run (task) = one client process with one `--private` (or none).
+- one brain can carry many runs, each bound to its own app.
 
-一个旁支机制别混淆：[server/__init__.py:129](../freefall/src/freefall/server/__init__.py#L129) 的 owner token——由某个 app 启动的 brain 只服务那个 app。那是 brain 级的绑定，和 `--private` 的 run 级绑定是两条路；我们管理器走的是后者（手动起 brain + 每 run 带 private）。
+A side mechanism not to confuse: the owner token at
+[server/__init__.py:129](../freefall/src/freefall/server/__init__.py#L129) — a
+brain started by an app serves only that app. That is brain-level binding;
+`--private` is run-level. This manager uses the latter (manual brains + per-run
+private).
 
-## 关闭时带走子进程
+## Children die with the manager
 
-管理器退出时，它起过的 brain 和 run 跟着走，四条路径：
+On exit the manager takes its brains and runs with it, four paths:
 
-1. 信号（Ctrl-C / SIGTERM）→ `Shutdown`。
-2. 控制台关闭（CTRL_CLOSE_EVENT）→ [ctrl_windows.go](ctrl_windows.go) 注册的 `SetConsoleCtrlHandler`；os/signal 不收这个事件。
-3. main 任何正常返回 → `defer shutdown()`。
-4. **硬杀**（任务管理器结束进程，不发任何事件）→ 看门狗：每次起 brain 时 spawn 一个自己（`-watchdog <管理器pid> <端口>`），它等管理器进程句柄关闭后按端口 `taskkill /F` 掉 LISTENING 的 pid。
+1. signal (Ctrl-C / SIGTERM) → `Shutdown`.
+2. console close (CTRL_CLOSE_EVENT) → the `SetConsoleCtrlHandler` registered in
+   [ctrl_windows.go](ctrl_windows.go); os/signal does not deliver this.
+3. any normal return from main → `defer shutdown()`.
+4. **hard kill** (Task Manager, no event) → watchdog: each brain start spawns a
+   copy of self (`-watchdog <manager pid> <port>`) which waits for the manager
+   handle to close, then `taskkill /F` the LISTENING pid on that port.
 
-第 4 条不用 Job Object：`SetInformationJobObject` 对 class 2/9 都报 `ERROR_BAD_LENGTH`，长度对不上，故弃。
+Path 4 avoids Job Objects: `SetInformationJobObject` returns
+`ERROR_BAD_LENGTH` for classes 2 and 9 here, so it was dropped.
 
-## decider：决策门，不是规划器
+## Decider: the judgment gate, not the planner
 
-brain 跑一条任务时，会对每个步骤/命令提一些有界、类型化的问题（要不要确认、选哪个选项、风险打分），交给 decider 回答（freefall `decide/base.py`：「bounded, typed judgments answered by a fast backend」）。命令本身由 brain 循环 + provider 规划；decider 只决定这些判断点。
+While a task runs, the brain asks bounded, typed questions per step (confirm?
+which option? risk score) and the decider answers them (freefall
+`decide/base.py`: "bounded, typed judgments answered by a fast backend"). The
+commands themselves come from the brain loop + provider; the decider only owns
+the judgment points.
 
-- **local**（`decide/local.py`）：离线正则启发式，无网络、即时、刻意保守。一张风险词表（send/delete/pay/password…）加一张命令词表（open/type/write/click…），命中就要确认或拒；也是「没配 decider key」和「远程 decider 超时」时的 fallback。
-- **openai**（`decide/openai_decisions.py`）：每轮观察调一次 provider 的 Decisions API，由模型回答这些门问题。
-- **structured:<vendor>**：任意 provider 的结构化输出答门。
+- **local** (`decide/local.py`): offline regex heuristics, no network, instant,
+  deliberately conservative. A risk word list (send/delete/pay/password…) plus
+  a command word list (open/type/write/click…); a hit means confirm or deny.
+  Also the fallback when no decider key is set or a remote decider times out.
+- **openai** (`decide/openai_decisions.py`): one provider Decisions API call per
+  observation, the model answers the gate.
+- **structured:<vendor>**: any provider's structured output answers the gate.
 
-实测差异的根源：local 的保守正则把「打开/写入/保存」这类普通命令词也当成要确认/拒绝的对象，于是任务在第一条命令处就被 denied/停掉；模型答门才能推进多步序列（local 首条即停 vs openai 跑通 8 条命令）。所以 local = 保守、快、离线但易误杀；模型答门 = 多步能跑通、但依赖 provider 且每轮多一次调用。
+Why they differ in practice: local's conservative regex treats ordinary verbs
+like open/write/save as confirm-or-deny targets, so a task dies at its first
+command; a model gate lets multi-step sequences finish (local stops at command
+1 vs openai runs 8). So local = conservative, fast, offline, easy to
+over-kill; model gate = multi-step works, but needs a provider and one extra
+call per round.
 
-**留空的 fallback**：档案 decider 留空时，StartServe 自动落回 `structured:<该档案的 provider>`（freefall `decide/structured.py` 用第一个冒号后的整串去实例化 provider），门问题就走自家 provider，不用另配 key。显式填了 decider 则以填的为准。
+**Blank fallback**: with an empty profile decider, StartServe falls back to
+`structured:<that profile's provider>` (freefall `decide/structured.py`
+instantiates the provider from the whole string after the first colon), so gate
+questions go to your own provider with no extra key. An explicit decider wins.
 
-## 补丁机制与排障链
+## Patch mechanism and the troubleshooting chain
 
-brain 侧的修复走 exe 旁的 `.ffpatch/`（安装版整包拷贝），`Env` 检测到就注入 `PYTHONPATH` 遮蔽安装版；提权后可整份覆盖回 site-packages 即毕业。**改完 .ffpatch 必须删其下所有 `__pycache__`**，否则 stale pyc 让补丁静默不生效。当前承载：gate 在 mutating 模式跳过 "focused element is unknown" floor、`FAST_VERBS` 加 `type`；dispatch/gate 的 `CMD`/`GATE`/`DENIED` stderr 轨迹是诊断手段。
+Brain-side fixes live in `.ffpatch/` next to the exe (a writable copy of the
+installed package); `Env` injects `PYTHONPATH` when it exists, shadowing the
+install. After elevation the copy can be promoted over site-packages and the
+patch retires. **After editing .ffpatch delete every `__pycache__` under it**,
+or stale pyc silently wins. Currently carried: the gate skips the "focused
+element is unknown" floor in mutating mode, and `FAST_VERBS` includes `type`;
+the `CMD`/`GATE`/`DENIED` stderr traces in dispatch/gate are diagnostics.
 
-一次「打开/写入/保存」跑不通的完整追因，按顺序：
+The full chase for a failing open/write/save run, in order:
 
-1. **stale pyc**：见上，补丁不生效的第一嫌疑。
-2. **gate floor**：background(mutating) 下 `type` 被 floor 判 confirm，headless 客户端默认 Deny 所有确认 → brain 侧停、type 没发到客户端。补丁见上。
-3. **max_turns**：背景模式默认 6 轮，保存序列走不完；现在档案可调、默认 100。
-4. **编码**：brain 是 python，stdout 跟控制台代码页（zh Windows = GBK），日志混非法 UTF-8。Env 加 `PYTHONIOENCODING=utf-8`；pump 入库前 `strings.ToValidUTF8` 净化，保证 state 是合法 JSON。
-5. **客户端 `--yes`**：源码已加（确认自动批准），但安装版二进制早于它、且 rustc 在本机连崩（STATUS_ACCESS_VIOLATION），故未启用；管理器不带该旗。
+1. **stale pyc**: see above, first suspect when a patch does not take.
+2. **gate floor**: in background (mutating) `type` was floored to confirm and
+   the headless client denies every confirm → brain stops, type never reaches
+   the client. Patched as above.
+3. **max_turns**: background allows 6 turns by default, too few for a save
+   sequence; now per-profile, default 100.
+4. **encoding**: brain is python and stdout follows the console code page
+   (zh Windows = GBK), mixing invalid UTF-8 into logs. Env adds
+   `PYTHONIOENCODING=utf-8`; the pump runs `strings.ToValidUTF8` before storing
+   so state stays valid JSON.
+5. **client `--yes`**: present in source (auto-approve confirms) but the
+   installed binary predates it and rustc crashes on this box
+   (STATUS_ACCESS_VIOLATION), so it is not enabled; the manager does not pass
+   it.
 
-## 已知边界
+## Known edges
 
-- 一次性任务的 `live` 复选框映射到客户端的 `background` 模式，不是 `drive`——客户端的 `--mode` 只收 dry-run / background / guide。
-- `background` 只作用于一个绑定的 app：`POST /api/run` 的 `private` 字段映射到客户端的 `--private`。不传时每条 acting 行都回 `no_target_app`。绑定的 app 必须在任务开始前**已经开着**（客户端按窗口枚举，打包版 Notepad 建窗口慢，刚 `Start-Process` 完立刻跑会报 "no visible window"）；管理器现在会在 live+private 时先把它拉起来。
-- `background` 在 Windows 上拒绝**带修饰键的快捷键**（`bad_command: shortcuts with modifiers need drive mode on Windows`）。模型若给「打开记事本」选了 Ctrl/Win 组合键，任务就收不了尾；这类任务走 dry-run 或 drive，或把任务文本写得更具体。
-- brain 崩溃后 `serve` 字段变 null，不会自动重启。
-- 默认绑 127.0.0.1；`-addr 0.0.0.0:7878` 可绑全网卡，但**没有鉴权**——启动时会打警告，浏览器仍开在 loopback。勿暴露到不受信网络。
+- The run mode select maps to the client's `--mode`: dry-run / background /
+  drive. Drive needs the app's consent flow, which the headless client lacks,
+  so drive fails here with "drive mode needs the app's consent flow".
+- `background` acts on one bound app: the run's `private` field maps to the
+  client's `--private`. Without it every acting line returns `no_target_app`.
+  The bound app must be **already open** before the task (the client enumerates
+  windows; packaged Notepad creates its window slowly, so running right after
+  `Start-Process` reports "no visible window"); the manager now launches it and
+  brings it to the front first.
+- `background` on Windows refuses **modifier shortcuts** (`bad_command:
+  shortcuts with modifiers need drive mode on Windows`). If the planner picks
+  Ctrl/Win combos the task cannot finish; use dry-run, or write the task text
+  more concretely (the manager's background constraint already forbids them).
+- A crashed brain leaves its serve field null; nothing restarts it.
+- Default bind is 127.0.0.1; `-addr 0.0.0.0:7878` binds every NIC but has
+  **no auth** — a warning prints at start and the browser still opens on
+  loopback. Do not expose it to an untrusted network.

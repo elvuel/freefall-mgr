@@ -1,78 +1,116 @@
-# freefall-mgr 复现指南
+# freefall-mgr reproduction guide
 
-面向要照着重建这套工具的人。只记"怎么搭起来的"，不记中途的调试往返。
+For someone rebuilding this tool from scratch. It records how the thing was
+built, not the debug detours along the way. 中文版：[REPRODUCE.zh.md](REPRODUCE.zh.md).
 
-## 0. 它是什么
+## 0. What it is
 
-一个单二进制 Go 管理器（模块名 `ffmgr`，无外部依赖），在本机 127.0.0.1 上开一个网页：
-启停多个 freefall brain、切换 agent 配置档案、发一次性任务或连续队列。
-它自己不含 brain/client，只负责拉起安装版 freefall 的 `freefall-brain.cmd` 与
-`bin/freefall-windows.exe`，并把两者的 stdout/stderr 收进网页日志。
+A single-binary Go manager (module `ffmgr`, no external deps) serving a web
+page on 127.0.0.1: start and stop multiple freefall brains, switch agent config
+profiles, fire one-shot tasks or a sequential queue. It ships no brain/client
+of its own; it launches the installed freefall's `freefall-brain.cmd` and
+`bin/freefall-windows.exe` and folds their stdout/stderr into the web log.
 
-## 1. 骨架（按建立顺序）
+## 1. Skeleton (in build order)
 
-1. `go.mod` + `main.go`：HTTP 服务、flag `-addr`（默认 127.0.0.1:7878）、`-open`、
-   `-client`（覆盖 client 二进制）、`-watchdog <pid> <port>`（见 §3）。
-2. `store.go`：`Profile{Name,Provider,Decider,STT,Port,BaseURL,Key,Env,KeyVendors,MaxTurns}`，
-   存 `<配置目录>/freefall-mgr/profiles.json`（0600）；`Env(p)` 拼 brain 环境变量：
-   档案 key 按 vendor 注入、`PYTHONIOENCODING=utf-8`、`FREEFALL_MAX_TURNS`（档案值，默认 100）、
-   以及 §2 的 `.ffpatch` 注入。
-3. `proc.go`：`Proc` 带 `id`（bn-N）、`display`（随机形容词+动物，`names.go`）、`port`、`label`；
-   `StartServe` 每档案唯一、起看门狗；`StartRun` 给 live 任务追加约束后缀（组合键不支持、
-   必须点确认/保存），decider 留空时 fallback `structured:<provider>`。
-4. `api.go`：`/api/state`、`/api/profiles`、`/api/run`、`/api/serve/start?name=&port=`、
-   `/api/serve/stop`、`/api/activate`、`/api/import`、`/api/keys`。**端口是启动参数不是档案字段**。
-5. `watchdog.go`：第二实例等 manager 进程句柄，醒后按端口 netstat 找 LISTENING pid 并 taskkill，
-   保证硬杀 manager 时带走 brain。
-6. `web/index.html`：单文件 vanilla JS。左列＝档案+「Brain列表」（只列在跑的脑，带 id/名/端口/停止）；
-   主列＝导入、Agent 配置、控制（serve 端口输入 + 启动/停止）、输出（按脑分节）、队列。
-7. `import.go`/`find_bin.go`/`open_browser.go`/`ctrl_*.go`：导入 codex 配置、定位二进制、开浏览器、控制台关闭钩子。
+1. `go.mod` + `main.go`: HTTP server, flags `-addr` (default 127.0.0.1:7878),
+   `-open`, `-client` (override the client binary), `-watchdog <pid> <port>`
+   (see §3).
+2. `store.go`: `Profile{Name,Provider,Decider,STT,Port,BaseURL,Key,Env,KeyVendors,MaxTurns}`
+   stored at `<config dir>/freefall-mgr/profiles.json` (0600); `Env(p)` builds
+   the brain env: profile key injected per vendor, `PYTHONIOENCODING=utf-8`,
+   `FREEFALL_MAX_TURNS` (profile value, default 100), plus the §2 `.ffpatch`
+   injection.
+3. `proc.go`: `Proc` carries `id` (bn-N), `display` (random adjective+animal,
+   `names.go`), `port`, `label`; `StartServe` spawns one brain per call and a
+   watchdog; `StartRun` appends constraint suffixes to live tasks (no modifier
+   shortcuts, must click confirm/save), and falls back to
+   `structured:<provider>` when the decider is blank.
+4. `api.go`: `/api/state`, `/api/profiles`, `/api/run`,
+   `/api/serve/start?name=&port=`, `/api/serve/stop`, `/api/activate`,
+   `/api/import`, `/api/keys`, `/api/log/clear`. **The port is a start
+   argument, not a profile field.**
+5. `watchdog.go`: a second instance waits on the manager process handle, then
+   netstats the port for the LISTENING pid and taskkills it, so a hard-killed
+   manager takes its brains with it.
+6. `web/index.html`: single-file vanilla JS. Left column = profiles + brain
+   list (running brains only, with id/name/port/stop); main column = import,
+   agent config, launch pad, log (sectioned per brain), queue. UI carries a
+   zh/en dictionary and a dark/light theme, both persisted.
+7. `import.go` / `find_bin.go` / `open_browser.go` / `ctrl_*.go`: codex config
+   import, binary location, browser open, console-close hook.
 
-## 2. .ffpatch 的来历（重点）
+## 2. Where .ffpatch comes from (the point)
 
-brain 是安装版 python 包，落在 `<安装目录>/…/site-packages/freefall`，
-**非管理员不可写**；而我们要改它（gate 快路径、floor 逻辑）又不能等提权。于是：
+The brain is an installed python package under
+`<install>/…/site-packages/freefall`, **not writable without elevation**; we
+must change it (gate fast path, floor logic) without waiting for admin. So:
 
-- 把整个包 `cp -r` 到 exe 旁的 `.ffpatch/freefall/`（约 2.5M）；
-- `Env(p)` 检测到该目录存在就追加 `PYTHONPATH=<exeDir>/.ffpatch`，python 优先导入它，
-  安装版保持原样；
-- 所有 brain 侧补丁只改 .ffpatch，提权后可整份覆盖回 site-packages 即毕业。
+- copy the whole package to `.ffpatch/freefall/` next to the exe (~2.5M);
+- `Env(p)` appends `PYTHONPATH=<exeDir>/.ffpatch` when the dir exists, so
+  python imports it first and the install stays untouched;
+- every brain-side patch lives only in .ffpatch; after elevation the copy can
+  be promoted over site-packages and the patch retires.
 
-**坑**：拷贝会带上旧 `__pycache__`，python 信 stale pyc，补丁静默不生效。改完 .ffpatch
-必须 `find .ffpatch -name __pycache__ -exec rm -rf {} +`。
+**Trap**: the copy carries old `__pycache__`, python trusts the stale pyc and
+the patch silently does nothing. After editing .ffpatch run
+`find .ffpatch -name __pycache__ -exec rm -rf {} +`.
 
-当前承载的补丁：`safety/gate.py` 在 mutating 模式跳过 "focused element is unknown" floor、
-`FAST_VERBS` 加 `type`；`__init__/cli/dispatch` 的 `PATCHED *` 标记；gate/dispatch 的
-`GATE/CMD/DENIED` stderr 轨迹（诊断用）。
+Patches currently carried: `safety/gate.py` skips the "focused element is
+unknown" floor in mutating mode and `FAST_VERBS` includes `type`; `PATCHED *`
+markers in `__init__/cli/dispatch`; `GATE/CMD/DENIED` stderr traces in
+gate/dispatch (diagnostics).
 
-## 3. 复现步骤
+## 3. Reproduction steps
 
 1. `go build -o freefall-mgr.exe .`
-2. `./freefall-mgr.exe`（自动开浏览器；或 `-open=false`）。
-3. 网页新建档案：Provider `openai-compatible:unbound`、Decider 留空、Base URL 与 key 填自家代理、
-   最大轮数留空（默认 100）；保存。
-4. 「控制」里填 serve 端口（默认 8765）→ 启动 brain → Brain列表出现 bn-N。
-5. 运行行：勾 background、绑定 app、填任务 → 运行；或三行填队列点连续运行。
-6. 验证落盘产物（如桌面 txt）即闭环。
+2. `./freefall-mgr.exe` (opens the browser; or `-open=false`).
+3. In the web UI create a profile: Provider `openai-compatible:unbound`,
+   Decider blank, Base URL and key your own proxy, turns blank (default 100);
+   save.
+4. Launch pad: pick mode background, bind app, set the seconds budget if the
+   task is slow → start a brain from the profile row → bn-N appears on the wall.
+5. Run row: type the task → Run; or fill the queue (one task per line) and
+   press Run queue.
+6. Verify the artifact on disk (e.g. a desktop txt) to close the loop.
 
-测试入口：`.probe/run-all.sh`（probe.py 16 + ui-harness 26）、`node browser.mjs`（10）、
-`node demo.mjs`（网页逐步点）、`node queue.mjs`（队列）、`node shots.mjs`（截图拼 GIF）。
+Test entry points: `.probe/run-all.sh` (probe.py 16 + ui-harness 26),
+`node browser.mjs` (10), `node demo.mjs` (clicks the web UI step by step),
+`node queue.mjs` (queue), `node shots.mjs` (screenshots into a GIF).
 
-## 4. PRD 需求规则（精炼）
+## 4. PRD rules (distilled)
 
-这些是驱动上面每个结构决策的需求，复现时按此验收：
+These are the requirements behind every structural decision above; verify
+against them when reproducing:
 
-- **R1 多脑并行**：同时跑任意多个 brain，各自独立进程、端口、日志；互不抢占。
-- **R2 脑身份**：每脑唯一编号 `bn-N` + 随机人类友好名（形容词+动物）+ 占用端口，三者在列表同时可见。
-- **R3 左列语义**：「Brain列表」只列**在跑**的脑，不列全部档案；档案在档案区。
-- **R4 布局契约**：档案+脑列表在左列；Agent 配置/控制/输出留在主体列，不得被挤去左边。
-- **R5 日志分脑**：输出按脑分节，标 id/名/端口。
-- **R6 控制与硬杀**：可单脑启停；manager 被硬杀时看门狗按端口带走 brain，不留孤儿。
-- **R7 端口归属**：serve 端口是 brain 启动参数（控制面板），不是档案字段。
-- **R8 任务形态**：单条任务 + 连续运行队列（一行一任务，失败行重试至多 3 次）。
-- **R9 decider 语义**：决策门（confirm/choice/score），不是规划器；留空 fallback `structured:<provider>`。
-- **R10 轮数可调**：每任务最大轮数可设，默认 100（背景模式原生只有 6）。
-- **R11 补丁机制**：brain 侧改动走 `.ffpatch` 遮蔽安装版，提权后可毕业；改完清 `__pycache__`。
-- **R12 编码契约**：brain stdout 强制 utf-8，入库前净化非法 UTF-8，state 必须是合法 JSON。
-- **R13 安全边界**：默认绑 127.0.0.1、可 `-addr 0.0.0.0:` 绑全网卡但无鉴权（启动打警告）；只停自己起的进程（按 pid/端口）；key 存盘 0600。
-- **R14 任务约束注入**：live 任务自动追加"组合键不支持/必须点确认保存"后缀，否则模型自选组合键被拒。
+- **R1 many brains at once**: any number of brains concurrently, each with its
+  own process, port and log; no preemption between them.
+- **R2 brain identity**: every brain shows a unique `bn-N` handle + a random
+  human-friendly name (adjective+animal) + its port, all three together.
+- **R3 left-column semantics**: the brain list shows **running** brains only,
+  not every profile; profiles live in the profiles panel.
+- **R4 layout contract**: profiles + brain list in the left column; agent
+  config / launch / log stay in the main column.
+- **R5 per-brain log**: output sectioned per brain, labelled id/name/port.
+- **R6 control and hard kill**: per-brain start/stop; when the manager is hard
+  killed the watchdog takes the brains by port, no orphans.
+- **R7 port ownership**: the serve port is a brain start argument (launch
+  panel), not a profile field.
+- **R8 task shapes**: one-shot task + sequential queue (one task per line,
+  failed lines retry up to 3 times).
+- **R9 decider semantics**: the judgment gate (confirm/choice/score), not the
+  planner; blank falls back to `structured:<provider>`.
+- **R10 adjustable turns**: per-task max turns, default 100 (background
+  natively allows 6).
+- **R11 patch mechanism**: brain-side changes go through `.ffpatch` shadowing
+  the install, promotable after elevation; purge `__pycache__` after edits.
+- **R12 encoding contract**: brain stdout forced to utf-8, invalid UTF-8
+  purified before storage, state must stay valid JSON.
+- **R13 safety edges**: default bind 127.0.0.1; `-addr 0.0.0.0:` binds every
+  NIC but with no auth (warning at start); only processes we started are
+  stopped (by pid/port); keys stored 0600.
+- **R14 task constraint injection**: live tasks get an automatic suffix
+  ("no modifier shortcuts / must click confirm-save"), else the planner picks
+  modifiers and gets denied.
+- **R15 run budget and mode**: the client's wait budget (`--seconds`, default
+  90) and mode (dry-run/background/drive) are per-run, not fixed.
