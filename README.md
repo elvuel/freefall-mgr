@@ -1,5 +1,9 @@
 # freefall-mgr
 
+> Built on **freefall 0.2.0 (Windows)**. This is a toy: a way to feel out
+> freefall, not a product. May freefall keep getting better.
+> 基于 **freefall 0.2.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
+
 Local control panel for Freefall: start and stop multiple brains, switch agent
 config profiles, fire one-shot tasks or a sequential queue. Single binary, no
 external dependencies, binds 127.0.0.1 by default.

@@ -2,6 +2,8 @@
 
 English: [README.md](README.md).
 
+> 基于 **freefall 0.2.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
+
 Freefall 的本地管理界面：启停多个 brain、切换 agent 配置档案、发一次性任务或连续队列。
 单二进制、无外部依赖、只绑 127.0.0.1。
 

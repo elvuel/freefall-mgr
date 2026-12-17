@@ -22,6 +22,8 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);
        font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+  .notice{padding:6px 20px;font-size:12px;color:var(--dim);background:var(--panel);
+          border-bottom:1px solid var(--line);text-align:center}
   header{display:flex;align-items:center;gap:12px;padding:12px 20px;flex-wrap:wrap;
          border-bottom:1px solid var(--line);background:var(--panel)}
   header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.02em}
@@ -120,6 +122,7 @@
 </style>
 </head>
 <body>
+<div class="notice" data-i18n="notice">基于 freefall 0.2.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。</div>
 <header>
   <h1>Freefall <b data-i18n="brand">机舱</b></h1>
   <span class="dot" id="dot"></span>
@@ -254,7 +257,7 @@ const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.disp
 // entry shows as itself instead of undefined.
 const STR = {
   zh: {
-    brand:'机舱', notstarted:'未启动', unreachable:'连不上管理程序', runningword:'运行中',
+    brand:'机舱', notice:'基于 freefall 0.2.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。', notstarted:'未启动', unreachable:'连不上管理程序', runningword:'运行中',
     wall:'脑墙', running:'在跑', none:'（无）', launch:'发射台',
     taskph:'例如：打开记事本，写入 hello，保存到桌面',
     modet:'dry-run 只规划不操作；background 绑单 app、不支持修饰键快捷键；drive 全窗口可发修饰键。',
@@ -279,7 +282,7 @@ const STR = {
     retry:(t,n)=>`「${t}」第 ${n} 次没跑干净，重试`, add:'加入', noimp:'没扫到可导入的 provider。',
   },
   en: {
-    brand:'Cockpit', notstarted:'not started', unreachable:'manager unreachable', runningword:'running',
+    brand:'Cockpit', notice:'Built on freefall 0.2.0 (Windows). A toy for feeling out freefall, not a product; may freefall keep getting better.', notstarted:'not started', unreachable:'manager unreachable', runningword:'running',
     wall:'Brain wall', running:'running', none:'(none)', launch:'Launch pad',
     taskph:'e.g. open notepad, type hello, save to desktop',
     modet:'dry-run plans only; background binds one app and refuses modifier shortcuts; drive shares all windows and allows modifiers.',
