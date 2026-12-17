@@ -1,0 +1,13 @@
+# 构建产物
+*.exe
+*.exe~
+ffmgr
+
+# 测试夹具的依赖与产物
+.probe/node_modules/
+.probe/shots/
+
+# 演示产物
+mmm/
+
+# 运行时状态在用户配置目录（<配置目录>/freefall-mgr/），不在仓库内

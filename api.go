@@ -1,0 +1,261 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type apiState struct {
+	Bin       Binaries            `json:"bins"`
+	StorePath string              `json:"storePath"`
+	Profiles  []Profile           `json:"profiles"`
+	Active    string              `json:"active"`
+	Keys      map[string][]string  `json:"keys"`
+	Brains    map[string]procView  `json:"brains"`
+	Runs      []procView           `json:"runs"`
+}
+
+type procView struct {
+	Kind    string   `json:"kind"`
+	ID      string   `json:"id,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Port    int      `json:"port,omitempty"`
+	Label   string   `json:"label"`
+	PID     int      `json:"pid"`
+	Running bool     `json:"running"`
+	Code    int      `json:"code"`
+	Lines   []string `json:"lines"`
+}
+
+func view(p *Proc) *procView {
+	if p == nil {
+		return nil
+	}
+	return &procView{Kind: p.kind, ID: p.id, Name: p.display, Port: p.port, Label: p.label, PID: p.PID(), Running: p.Running(), Code: p.ExitCode(), Lines: p.Lines()}
+}
+
+func (m *Manager) state() apiState {
+	act, _ := m.Active()
+	keys := map[string][]string{}
+	for _, p := range m.Store.Profiles {
+		keys[p.Name] = m.Keys(p.Name)
+	}
+	runs := []procView{}
+	for _, r := range m.Runs() {
+		runs = append(runs, *view(r))
+	}
+	profs := m.List()
+	if profs == nil {
+		profs = []Profile{} // never marshal null: the UI maps over this
+	}
+	brains := map[string]procView{}
+	for name, pr := range m.Brains() {
+		brains[name] = *view(pr)
+	}
+	return apiState{
+		Bin: m.bins, StorePath: m.path, Profiles: profs, Active: act.Name,
+		Keys: keys, Brains: brains, Runs: runs,
+	}
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	w.WriteHeader(code)
+	writeJSON(w, map[string]string{"error": msg})
+}
+
+// cfgFor writes a profile's TOML to a per-profile file and returns its path.
+func (m *Manager) cfgFor(p Profile) (string, error) {
+	dir := filepath.Dir(m.path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "profile-"+p.Name+".toml")
+	if err := os.WriteFile(path, []byte(ConfigTOML(p, m.Store.Keys[p.Name])), 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func (m *Manager) handleState(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, m.state())
+}
+
+func (m *Manager) handleProfiles(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		fail(w, 405, "用 POST")
+		return
+	}
+	var p Profile
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		fail(w, 400, "JSON 解析失败: "+err.Error())
+		return
+	}
+	p.Name = strings.TrimSpace(p.Name)
+	if p.Name == "" {
+		fail(w, 400, "档案名不能为空")
+		return
+	}
+	if err := m.Upsert(p); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, m.state())
+}
+
+func (m *Manager) handleDelete(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	if err := m.Delete(name); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, m.state())
+}
+
+func (m *Manager) handleActivate(w http.ResponseWriter, r *http.Request) {
+	if err := m.Activate(r.URL.Query().Get("name")); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, m.state())
+}
+
+func (m *Manager) handleKeys(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Profile string            `json:"profile"`
+		Values  map[string]string `json:"values"`
+		Clear   bool              `json:"clear"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		fail(w, 400, "JSON 解析失败: "+err.Error())
+		return
+	}
+	var err error
+	if body.Clear {
+		err = m.ClearKeys(body.Profile)
+	} else {
+		err = m.SetKeys(body.Profile, body.Values)
+	}
+	if err != nil {
+		fail(w, 500, "写密钥失败: "+err.Error())
+		return
+	}
+	writeJSON(w, m.state())
+}
+
+// handleImport lists provider candidates found in other agents' configs.
+func (m *Manager) handleImport(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"imported": ImportProviders()})
+}
+
+func (m *Manager) handleServeStart(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	var p Profile
+	var ok bool
+	if name != "" {
+		q, i := m.find(name)
+		p, ok = q, i >= 0
+	} else {
+		p, ok = m.Active()
+	}
+	if !ok {
+		fail(w, 400, "没有档案")
+		return
+	}
+	// The port is a brain-start argument, not a profile field: the UI passes
+	// it from the 控制 panel.
+	if q := r.URL.Query().Get("port"); q != "" {
+		if n, err := strconv.Atoi(q); err == nil && n > 0 && n < 65536 {
+			p.Port = n
+		}
+	}
+	if p.Port <= 0 {
+		p.Port = 8765
+	}
+	cfg, err := m.cfgFor(p)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	pr, err := m.StartServe(p, cfg)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "ready": Ready(pr, 20*time.Second), "proc": view(pr)})
+}
+
+func (m *Manager) handleServeStop(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		ap, _ := m.Active()
+		name = ap.Name
+	}
+	if err := m.StopServe(name); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, m.state())
+}
+
+func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Text    string `json:"text"`
+		Live    bool   `json:"live"`
+		Private string `json:"private"`
+		// Brain is a brain handle (bn-N) or profile name; empty means active.
+		Brain string `json:"brain"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		fail(w, 400, "JSON 解析失败: "+err.Error())
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		fail(w, 400, "任务文本不能为空")
+		return
+	}
+	var p Profile
+	var ok bool
+	if body.Brain != "" {
+		// A brain handle (bn-N) or a profile name picks which brain the run
+		// talks to; without it the run uses the active profile.
+		for name, pr := range m.Brains() {
+			if pr.id == body.Brain || name == body.Brain {
+				q, i := m.find(name)
+				p, ok = q, i >= 0
+				break
+			}
+		}
+		if !ok {
+			fail(w, 400, "没有这个 brain: "+body.Brain)
+			return
+		}
+	} else {
+		p, ok = m.Active()
+	}
+	if !ok {
+		fail(w, 400, "没有档案")
+		return
+	}
+	cfg, err := m.cfgFor(p)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	_ = cfg
+	pr, err := m.StartRun(p, body.Text, body.Live, body.Private)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "proc": view(pr)})
+}

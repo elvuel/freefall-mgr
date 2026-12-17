@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freefall 管理</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e9ef; --dim:#9aa4b2;
+    --ok:#3fb950; --warn:#d29922; --err:#f85149; --accent:#4c8ef7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:14px 20px;flex-wrap:wrap;
+         border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:16px;margin:0;font-weight:600}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .dot.on{background:var(--ok)}
+  .dot.down{background:var(--err)}
+  .wrap{display:grid;grid-template-columns:230px 1fr;gap:16px;padding:16px 20px;align-items:start}
+  @media (max-width:720px){ .wrap{grid-template-columns:1fr} }
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .panel h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;
+            text-transform:uppercase;letter-spacing:.04em}
+  button{background:#22262f;color:var(--text);border:1px solid var(--line);
+         border-radius:7px;padding:6px 12px;cursor:pointer;font:inherit}
+  button:hover{border-color:#3a4152}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.danger{color:var(--err)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{width:100%;background:#0d0f14;color:var(--text);
+    border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .prof{display:flex;align-items:center;gap:8px;padding:8px;border-radius:7px;cursor:pointer;
+        background:none;border:0;width:100%;text-align:left;color:inherit;font:inherit}
+  .prof:hover{background:#1d212a}
+  .prof[aria-selected="true"]{background:#1c2536;outline:1px solid var(--accent)}
+  .prof .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .keyed{font-size:11px;color:var(--ok)}
+  .muted{color:var(--dim);font-size:12px}
+  pre{background:#0b0d12;border:1px solid var(--line);border-radius:8px;padding:10px;
+      margin:0;max-height:280px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace;
+      white-space:pre-wrap;word-break:break-word}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  #toast{position:fixed;right:16px;bottom:16px;max-width:420px;padding:10px 14px;border-radius:8px;
+         background:#2a1215;border:1px solid var(--err);color:var(--err);font-size:13px;display:none}
+  .tag{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Freefall 管理</h1>
+  <span class="dot" id="dot"></span>
+  <span class="muted" id="status" role="status" aria-live="polite">未启动</span>
+  <span style="flex:1"></span>
+  <span class="tag" id="bin"></span>
+</header>
+
+<div class="wrap">
+  <div>
+  <div class="panel">
+    <h2>档案</h2>
+    <div id="profiles" role="listbox" aria-label="档案"></div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" onclick="newProfile()">新建</button>
+      <button type="button" onclick="importProviders()">导入</button>
+    </div>
+    <p class="muted" style="margin-top:10px">api key 随档案存盘（文件权限 0600），重启不丢；界面上仍只回显名字不回显值。</p>
+  </div>
+  <div class="panel">
+    <h2>Brain列表</h2>
+    <div id="brains"></div>
+  </div>
+  </div>
+
+  <div>
+    <div class="panel" id="importspanel" hidden>
+      <h2>导入的 provider</h2>
+      <div id="imports"></div>
+    </div>
+    <div class="panel">
+      <h2>Agent 配置</h2>
+      <label for="pname">档案名</label>
+      <input id="pname" autocomplete="off">
+      <div class="grid2">
+        <div><label for="provider">Provider（vendor:model）</label><input id="provider" autocomplete="off"></div>
+        <div><label for="pvend">预设 vendor</label>
+          <select id="pvend" onchange="setProviderVendor(this.value)">
+            <option value="">手填</option>
+          </select>
+        </div>
+        <div><label for="decider">Decider</label><input id="decider" placeholder="local / openai:gpt-6-luna / structured:&lt;vendor&gt;"></div>
+        <div><label for="stt">STT</label><input id="stt" placeholder="留空用默认"></div>
+        <div><label for="maxturns">最大轮数</label><input id="maxturns" type="number" min="1" placeholder="默认 100"></div>
+      </div>
+      <label for="baseurls">Base URL 覆盖</label>
+      <input id="baseurls" autocomplete="off" placeholder="https://my-proxy/v1">
+      <label for="pkey">API Key</label>
+      <input id="pkey" type="password" autocomplete="off" placeholder="这个 provider 的 key，留空=不设置">
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="primary" onclick="saveProfile()">保存档案</button>
+        <button type="button" class="danger" onclick="delProfile()">删除档案</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>控制</h2>
+      <div class="row">
+        <label for="sport" style="margin:0">serve 端口</label>
+        <input id="sport" type="number" min="1" max="65535" style="width:90px" value="8765">
+        <button type="button" class="primary" id="startbtn" onclick="startServe()">启动 brain</button>
+        <button type="button" id="stopbtn" onclick="stopServe()">停止</button>
+      </div>
+      <label for="tasktext" style="margin-top:14px">一次性任务</label>
+      <div class="row" style="flex-wrap:wrap">
+        <input id="tasktext" placeholder="例如：打开 Safari 并搜索 Jev">
+        <label style="flex:0 0 auto;display:flex;align-items:center;gap:6px;margin:0">
+          <input type="checkbox" id="live" style="width:auto"> background
+        </label>
+        <input id="priv" placeholder="绑定 app，如 notepad" style="flex:0 0 150px"
+          title="background 只作用于一个绑定的 app；留空则每条操作都被拒">
+        <select id="brain" style="flex:0 0 110px" title="这条任务交给哪个 brain；空=当前档案"></select>
+        <button type="button" id="runbtn" onclick="runTask()" style="flex:0 0 auto">运行</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0">一次性任务由原生客户端执行，它要连一个正在跑的 brain。不勾是 dry-run；勾上是 background，在目标应用里操作而指针不动。background 必须填绑定 app，且该 app 要在运行前已经开着。</p>
+      <label for="queue" style="margin-top:12px">连续运行队列（一行一个任务，依次跑）</label>
+      <textarea id="queue" rows="3" placeholder="打开记事本&#10;输入 hello&#10;保存为 C:\tmp\a.txt"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button type="button" id="queuebtn" onclick="runQueue()">连续运行</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>输出</h2>
+      <pre id="log" aria-live="polite">（无）</pre>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="alert"></div>
+
+<script>
+// The API marshals with lowercase Go tags: name, provider, decider, stt, port,
+// base_urls, pid. Read those exact keys — PascalCase here is undefined.
+let S = null;
+let cur = null;        // selected profile name, or null when nothing is selected
+let draft = false;     // true while composing a brand-new profile
+let busy = false;      // a mutation is in flight
+let bridgeDown = false;
+
+const $ = id => document.getElementById(id);
+const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.display = m ? 'block' : 'none'; };
+
+async function api(path, method, body) {
+  const r = await fetch(path, {method, body: body ? JSON.stringify(body) : undefined,
+    headers: body ? {'Content-Type':'application/json'} : undefined});
+  let j = null;
+  try { j = await r.json(); } catch (_) { /* non-JSON body */ }
+  if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ('HTTP ' + r.status));
+  return j;
+}
+
+// Every action clears the toast first, so a stale error never outlives its action.
+async function act(fn) {
+  if (busy) return;
+  busy = true; toast(''); render();   // disable controls before the await, not after
+  try { await fn(); }
+  catch (e) { toast(e.message); }
+  finally { busy = false; render(); }
+}
+
+function render() {
+  if (!S) return;
+  $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
+
+  $('profiles').innerHTML = S.profiles.map(p =>
+    `<button type="button" class="prof" role="option" data-n="${esc(p.name)}"
+       aria-selected="${p.name === S.active}">
+       <span class="n">${esc(p.name)}</span>
+       ${(S.keys[p.name]||[]).length ? `<span class="keyed">key×${S.keys[p.name].length}</span>` : ''}
+     </button>`).join('') || '<p class="muted">没有档案</p>';
+
+  const brains = S.brains || {};
+  const running = Object.keys(brains).filter(n => brains[n] && brains[n].running);
+  const on = running.length > 0;
+  $('dot').className = 'dot' + (bridgeDown ? ' down' : on ? ' on' : '');
+  $('status').textContent = bridgeDown ? '连不上管理程序' : on ? running.join('、') + ' 运行中' : '未启动';
+  $('startbtn').disabled = busy;
+  $('stopbtn').disabled = busy;
+  $('runbtn').disabled = busy;
+  $('tasktext').disabled = busy;
+
+  // Left column lists the brains that are actually up, not every profile.
+  $('brains').innerHTML = Object.entries(brains).map(([n, b]) =>
+    `<div class="row" style="margin-bottom:4px">
+       <span class="muted" style="flex:1">${esc(n)}${b.id ? ' <b>' + b.id + '</b>' : ''}${b.name ? ' “' + esc(b.name) + '”' : ''} · 端口 ${b.port || '?'}</span>
+       <button type="button" class="danger" style="flex:0 0 auto" onclick="stopBrain('${esc(n)}')">停止</button>
+     </div>`).join('') || '<p class="muted">没有 brain 在跑</p>';
+
+  // The run's brain picker lists only running brains, by handle.
+  $('brain').innerHTML = '<option value="">当前档案</option>' +
+    Object.entries(brains).filter(([, b]) => b.running)
+      .map(([n, b]) => `<option value="${b.id || n}">${n}${b.id ? ' ' + b.id : ''}${b.name ? ' “' + b.name + '”' : ''}</option>`).join('');
+
+  // One section per brain, then the runs; never one merged stream.
+  const sections = Object.entries(brains).map(([n, b]) =>
+    `── brain ${n}${b.id ? ' ' + b.id : ''}${b.name ? ' “' + b.name + '”' : ''} ${b.running ? '(运行)' : '(退出 ' + b.code + ')'}\n` + (b.lines || []).join('\n'));
+  const runs = S.runs.map(p =>
+    `── ${p.kind} ${p.running ? '(运行)' : '(退出 ' + p.code + ')'}\n` + (p.lines || []).join('\n'));
+  const log = $('log');
+  const keep = log.scrollTop;
+  log.textContent = [...sections, ...runs].join('\n\n') || '（无）';
+  log.scrollTop = keep;
+}
+
+// Profiles are clicked through one delegated listener, so a name containing a
+// quote or backslash can never break an inline handler.
+$('profiles').addEventListener('click', e => {
+  const b = e.target.closest('.prof');
+  if (b) pick(b.dataset.n);
+});
+
+function pick(name) {
+  cur = name; draft = false;
+  const p = S.profiles.find(x => x.name === name) || {};
+  $('pname').value = p.name || '';
+  $('provider').value = p.provider || '';
+  $('decider').value = p.decider || '';
+  $('stt').value = p.stt || '';
+  $('sport').value = p.port || 8765;
+  $('maxturns').value = p.max_turns || '';
+  $('baseurls').value = p.base_url || '';
+  $('pkey').value = p.key || '';
+  render();
+  // Selection is activation: 启动 and 运行 act on the active profile.
+  api('/api/activate?name=' + encodeURIComponent(name), 'POST').then(s => { S = s; render(); }).catch(() => {});
+}
+
+
+
+let polling = false;
+async function refresh() {
+  if (polling) return;
+  polling = true;
+  try {
+    S = await api('/api/state', 'GET');
+    bridgeDown = false;
+    if (cur === null && !draft && S.profiles.length) pick(S.profiles[0].name);
+  } catch (e) {
+    bridgeDown = true;           // the dot must be able to lie, or it must say so
+  } finally { polling = false; }
+  render();
+}
+
+async function saveProfile() {
+  await act(async () => {
+    const name = $('pname').value.trim();
+    if (!name) throw new Error('档案名不能为空');
+    const mt = $('maxturns').value.trim();
+    const max_turns = mt ? parseInt(mt, 10) : 0;   // 0 = default 100
+    if (mt && (!Number.isInteger(max_turns) || max_turns < 1)) throw new Error('最大轮数必须是正整数');
+    // Same port across profiles is fine: only the active one serves, so a
+    // shared 8765 never collides.
+    // base_url, not BaseURL: the Go tag has an underscore, which
+    // case-insensitive matching does not bridge.
+    S = await api('/api/profiles', 'POST',
+      {name, provider: $('provider').value.trim(), decider: $('decider').value.trim(),
+       stt: $('stt').value.trim(), max_turns, base_url: $('baseurls').value.trim(),
+       key: $('pkey').value});
+    cur = name; draft = false;
+  });
+}
+
+async function delProfile() {
+  if (!cur) return;
+  if (!confirm(`删除档案「${cur}」？密钥会一起丢。`)) return;
+  await act(async () => {
+    S = await api('/api/profiles?name=' + encodeURIComponent(cur), 'DELETE');
+    cur = null; draft = false;
+    ['pname','provider','decider','stt','maxturns','baseurls','pkey'].forEach(i => $(i).value = '');
+  });
+}
+
+function newProfile() {
+  cur = null; draft = true;
+  ['pname','provider','stt','baseurls','pkey','maxturns'].forEach(i => $(i).value = '');
+  $('sport').value = 8765;
+  $('decider').value = 'openai:gpt-6-luna';
+  render(); $('pname').focus();
+}
+
+async function startServe() {
+  await act(async () => {
+    // Activate first: the server starts m.Active(), not whatever is highlighted.
+    if (cur) await api('/api/activate?name=' + encodeURIComponent(cur), 'POST');
+    const r = await api('/api/serve/start?name=' + encodeURIComponent(cur || '') +
+      '&port=' + encodeURIComponent($('sport').value), 'POST', {});
+    S = await api('/api/state', 'GET');
+    if (!r.ready) toast('brain 未在 20 秒内就绪，看输出');
+  });
+}
+
+async function stopServe() { await act(async () => { S = await api('/api/serve/stop?name=' + encodeURIComponent(cur || ''), 'POST', {}); }); }
+
+// Per-brain control from the 大脑 panel.
+async function startBrain(name) {
+  await act(async () => {
+    const r = await api('/api/serve/start?name=' + encodeURIComponent(name), 'POST', {});
+    S = await api('/api/state', 'GET');
+    if (!r.ready) toast('brain 未在 20 秒内就绪，看输出');
+  });
+}
+async function stopBrain(name) {
+  await act(async () => { S = await api('/api/serve/stop?name=' + encodeURIComponent(name), 'POST', {}); });
+}
+
+async function runTask() {
+  const text = $('tasktext').value;
+  if (!text.trim()) { toast('任务文本不能为空'); return; }
+  const live = $('live').checked;
+  await act(async () => {
+    await api('/api/run', 'POST', {text, live, private: live ? $('priv').value.trim() : '', brain: $('brain').value});
+    $('tasktext').value = '';
+    S = await api('/api/state', 'GET');
+  });
+}
+
+// Run the queue line by line. Each line is one run; we wait for it to finish
+// before starting the next so they never overlap on the same bound app.
+async function runQueue() {
+  const lines = $('queue').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) { toast('队列为空'); return; }
+  const live = $('live').checked;
+  const priv = live ? $('priv').value.trim() : '';
+  $('queuebtn').disabled = true;
+  try {
+    for (const text of lines) {
+      // The planner is a model: it sometimes emits a modifier shortcut or
+      // stops early. Retry the line until it lands clean, twice at most.
+      let last = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await api('/api/run', 'POST', {text, live, private: priv, brain: $('brain').value});
+        for (let i = 0; i < 240; i++) {
+          const s = await api('/api/state', 'GET');
+          const runs = s.runs || [];
+          last = runs[runs.length - 1];
+          if (last && !last.running) break;
+          await new Promise(r => setTimeout(r, 500));
+        }
+        const bad = last && (last.lines || []).join('\n').match(/task stopped|ok=false|bad_command/);
+        if (!bad) break;
+        toast(`「${text}」第 ${attempt + 1} 次没跑干净，重试`);
+      }
+    }
+    toast('队列跑完');
+  } finally {
+    $('queuebtn').disabled = false;
+    S = await api('/api/state', 'GET');
+    render();
+  }
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Vendor presets mirroring freefall's VENDORS table, so the common cases are a
+// pick instead of a typo. Custom vendors stay available via 手填.
+const PVEND = ['openai', 'anthropic', 'gemini', 'openrouter', 'deepseek', 'vercel',
+  'openai-compatible', 'ollama', 'lmstudio', 'vllm', 'deepgram', 'typesafe', 'dashscope', 'dexter'];
+(function fillPVend() {
+  const sel = $('pvend');
+  for (const v of PVEND) sel.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`);
+})();
+
+// Pick a vendor preset: rewrite the vendor half of the provider string, keep
+// the model half. Empty value leaves the field untouched (手填).
+function setProviderVendor(v) {
+  if (!v) return;
+  const cur = $('provider').value;
+  const model = cur.includes(':') ? cur.slice(cur.indexOf(':') + 1) : '';
+  $('provider').value = v + (model ? ':' + model : '');
+}
+
+// Imported candidates from other agents' configs, held until the user picks.
+let imports = [];
+
+async function importProviders() {
+  const s = await api('/api/import', 'GET');
+  imports = s.imported || [];
+  $('importspanel').hidden = imports.length === 0;
+  $('imports').innerHTML = imports.length
+    ? imports.map((im, i) => `<div class="row" style="margin-bottom:4px">
+        <span class="muted" style="flex:1">${esc(im.source)} · ${esc(im.vendor)}:${esc(im.model)}${im.base_url ? ' · ' + esc(im.base_url) : ''}</span>
+        <button type="button" style="flex:0 0 auto" onclick="addImported(${i})">加入</button>
+      </div>`).join('')
+    : '<p class="muted">没扫到可导入的 provider。</p>';
+}
+
+// Turn one candidate into a profile: name from the source, provider from
+// vendor:model, base url under the vendor, and the key in one go.
+async function addImported(i) {
+  const im = imports[i];
+  if (!im) return;
+  const name = im.source.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'imported';
+  const prov = im.vendor + (im.model ? ':' + im.model : '');
+  const body = {name, provider: prov, decider: 'local', port: 8765};
+  if (im.base_url) body.base_url = im.base_url;
+  if (im.key) body.key = im.key;
+  await act(async () => {
+    S = await api('/api/profiles', 'POST', body);
+    imports = imports.filter((_, j) => j !== i);
+    importProviders();
+  });
+}
+
+// Enter in the task box runs the task, as the muscle memory expects.
+$('tasktext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runTask(); } });
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

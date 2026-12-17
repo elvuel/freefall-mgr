@@ -1,0 +1,89 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"flag"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+//go:embed web
+var webFS embed.FS
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:7878", "监听地址")
+	brain := flag.String("brain", "", "大脑启动器 freefall-brain.cmd（留空自动寻找）")
+	client := flag.String("client", "", "原生客户端 freefall-windows.exe（留空自动寻找）")
+	open := flag.Bool("open", true, "启动后打开浏览器")
+	watchdog := flag.String("watchdog", "", "看门狗模式：等这个 pid 死，然后杀掉端口上的 brain")
+	flag.Parse()
+	if *watchdog != "" {
+		pid, _ := strconv.Atoi(*watchdog)
+		port, _ := strconv.Atoi(flag.Arg(0))
+		runWatchdog(pid, port)
+		return
+	}
+
+	bins := FindBin()
+	if *brain != "" {
+		bins.Brain = *brain
+	}
+	if *client != "" {
+		bins.Client = *client
+	}
+	if *client != "" {
+		bins.Client = *client
+	}
+	m, err := NewManager(bins)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Whatever path main exits by, the brains and runs it started go with it.
+	shutdown := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		m.Shutdown(ctx)
+	}
+	defer shutdown()
+	watchConsoleClose(shutdown)
+
+	mux := http.NewServeMux()
+	web, _ := fs.Sub(webFS, "web")
+	mux.Handle("/", http.FileServer(http.FS(web)))
+	mux.HandleFunc("GET /api/state", m.handleState)
+	mux.HandleFunc("POST /api/profiles", m.handleProfiles)
+	mux.HandleFunc("DELETE /api/profiles", m.handleDelete)
+	mux.HandleFunc("POST /api/activate", m.handleActivate)
+	mux.HandleFunc("POST /api/keys", m.handleKeys)
+	mux.HandleFunc("GET /api/import", m.handleImport)
+	mux.HandleFunc("POST /api/serve/start", m.handleServeStart)
+	mux.HandleFunc("POST /api/serve/stop", m.handleServeStop)
+	mux.HandleFunc("POST /api/run", m.handleRun)
+
+	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		<-sig
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		m.Shutdown(ctx)
+		_ = srv.Shutdown(ctx)
+	}()
+
+	log.Printf("freefall-mgr 监听 http://%s  (配置 %s)", *addr, m.Path())
+	if *open {
+		go openBrowser("http://" + *addr)
+	}
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
+}
