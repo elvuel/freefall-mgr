@@ -1,5 +1,7 @@
 # freefall-mgr HTTP API
 
+中文版：[API.zh.md](API.zh.md)。
+
 All routes live under `/api` on the manager's listen address (default
 `http://127.0.0.1:7878`). There is **no auth**: anyone who can reach the port
 can drive it, which is why the default bind is loopback. Errors are
