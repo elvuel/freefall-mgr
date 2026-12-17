@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T00:00:00Z",
+  "title": "Design System: Freefall 机舱",
+  "extensions": {
+    "colorMeta": {
+      "cockpit-charcoal": {
+        "role": "neutral-bg",
+        "displayName": "Cockpit Charcoal",
+        "canonical": "#16151a",
+        "tonalRamp": ["#050406", "#0b0a0d", "#16151a", "#22202a", "#3a3743", "#6b6674", "#a8a4b0", "#e6e4ea"]
+      },
+      "panel": {
+        "role": "neutral-surface",
+        "displayName": "Panel",
+        "canonical": "#1d1b22",
+        "tonalRamp": ["#070608", "#0e0d11", "#1d1b22", "#2b2833", "#454050", "#7a7484", "#b6b2bd", "#eceaf0"]
+      },
+      "panel-raised": {
+        "role": "neutral-surface-raised",
+        "displayName": "Panel Raised",
+        "canonical": "#232028",
+        "tonalRamp": ["#080709", "#100e13", "#232028", "#332f3b", "#4d4859", "#837d8d", "#bdb9c4", "#efedf2"]
+      },
+      "hairline": {
+        "role": "border",
+        "displayName": "Hairline",
+        "canonical": "#312d38",
+        "tonalRamp": ["#0b0a0d", "#131117", "#312d38", "#464150", "#666071", "#98929f", "#c9c5cf", "#f0eef3"]
+      },
+      "hairline-strong": {
+        "role": "border-strong",
+        "displayName": "Hairline Strong",
+        "canonical": "#3d3846",
+        "tonalRamp": ["#0d0c10", "#16141b", "#3d3846", "#544e60", "#756e80", "#a49eae", "#d0ccd6", "#f3f2f6"]
+      },
+      "bone": {
+        "role": "text",
+        "displayName": "Bone",
+        "canonical": "#ece7df",
+        "tonalRamp": ["#16130f", "#26211b", "#4a4238", "#7d7263", "#b0a591", "#d3cabb", "#ece7df", "#f8f6f2"]
+      },
+      "ash": {
+        "role": "text-muted",
+        "displayName": "Ash",
+        "canonical": "#a49d90",
+        "tonalRamp": ["#100f0d", "#1d1b18", "#3b3730", "#645e53", "#8c8477", "#c0b9ab", "#a49d90", "#e9e6df"]
+      },
+      "brass": {
+        "role": "primary",
+        "displayName": "Brass",
+        "canonical": "#d9a441",
+        "tonalRamp": ["#1a1206", "#2e200b", "#5c4016", "#8a6a2c", "#b4862f", "#d9a441", "#e6b558", "#f4dcab"]
+      },
+      "brass-dim": {
+        "role": "primary-quiet",
+        "displayName": "Brass Dim",
+        "canonical": "#8a6a2c",
+        "tonalRamp": ["#0f0b04", "#1e1609", "#3d2e13", "#8a6a2c", "#a8823a", "#c49a48", "#dcc084", "#f2e6c8"]
+      },
+      "brass-lit": {
+        "role": "primary-hover",
+        "displayName": "Brass Lit",
+        "canonical": "#e6b558",
+        "tonalRamp": ["#1c1508", "#312410", "#63491f", "#966f2f", "#c1913c", "#e6b558", "#efc97f", "#f8e6bf"]
+      },
+      "brass-ink": {
+        "role": "on-primary",
+        "displayName": "Brass Ink",
+        "canonical": "#221c0d",
+        "tonalRamp": ["#000000", "#0a0803", "#221c0d", "#3a3016", "#5c4d25", "#8f7c48", "#c4b483", "#efe9d6"]
+      },
+      "ok-green": {
+        "role": "status-ok",
+        "displayName": "Ok Green",
+        "canonical": "#7cc47f",
+        "tonalRamp": ["#0e1a0f", "#182d1a", "#2b5230", "#437d47", "#5da25f", "#7cc47f", "#a3d8a5", "#d8eeda"]
+      },
+      "err-clay": {
+        "role": "status-err",
+        "displayName": "Err Clay",
+        "canonical": "#e06c5a",
+        "tonalRamp": ["#1c0c09", "#301410", "#5f2820", "#963d31", "#c2543f", "#e06c5a", "#eda093", "#f8dcd6"]
+      },
+      "well": {
+        "role": "recessed",
+        "displayName": "Well",
+        "canonical": "#100f14",
+        "tonalRamp": ["#030304", "#070709", "#100f14", "#1c1b22", "#302e3a", "#5d5a6a", "#a09dab", "#e4e3e9"]
+      },
+      "field": {
+        "role": "input-ground",
+        "displayName": "Field",
+        "canonical": "#131117",
+        "tonalRamp": ["#040305", "#08070a", "#131117", "#201d26", "#373340", "#67626f", "#a6a2ae", "#e6e5ea"]
+      },
+      "log-ink": {
+        "role": "text-mono",
+        "displayName": "Log Ink",
+        "canonical": "#cfc9be",
+        "tonalRamp": ["#131210", "#211f1c", "#413d38", "#6f6a61", "#a09a8f", "#cfc9be", "#e2ded6", "#f5f3ef"]
+      },
+      "placeholder": {
+        "role": "text-placeholder",
+        "displayName": "Placeholder",
+        "canonical": "#7d7768",
+        "tonalRamp": ["#0c0b09", "#151310", "#2b2822", "#4d4839", "#7d7768", "#a49d8d", "#c8c3b5", "#eae8e0"]
+      },
+      "selected": {
+        "role": "selection",
+        "displayName": "Selected",
+        "canonical": "#2a2433",
+        "tonalRamp": ["#08070a", "#100e14", "#2a2433", "#3d3549", "#584e68", "#8b8299", "#bfb9c9", "#eceaf1"]
+      },
+      "toast-ground": {
+        "role": "alert-ground",
+        "displayName": "Toast Ground",
+        "canonical": "#2a1512",
+        "tonalRamp": ["#080403", "#110807", "#2a1512", "#42221d", "#63342c", "#96544a", "#c79188", "#edd8d4"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display (brain handle)", "purpose": "The mono brain handle on a wall card, 17px/600. The largest type on the wall." },
+      "headline": { "displayName": "Headline (wordmark)", "purpose": "The Freefall 机舱 header wordmark, with 机舱 in brass." },
+      "title": { "displayName": "Title (brain name)", "purpose": "A brain's display name on its card, ellipsized to one line." },
+      "body": { "displayName": "Body", "purpose": "Default 14px/1.5 for everything, inherited by all buttons and fields." },
+      "label": { "displayName": "Label (panel heading)", "purpose": "11px uppercase tracked panel headings; the live number inside is brass." },
+      "data-mono": { "displayName": "Data Mono", "purpose": "Log stream, tags, key-count markers — 12px/1.5 monospace." }
+    },
+    "shadows": [
+      { "name": "tooltip-only", "value": "0 2px 8px rgba(0,0,0,.5)", "purpose": "The hover/click-pinned tip tooltip. The only shadow in the system; everything else is tonal layering." }
+    ],
+    "motion": [],
+    "breakpoints": [
+      { "name": "cols-collapse", "value": "820px" },
+      { "name": "grid2-collapse", "value": "560px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A charcoal slab holding one job, with an 11px uppercase heading whose live number is brass.",
+      "html": "<section class=\"ds-panel\"><h2>脑墙 · <b class=\"ds-panel-num\">3</b> 在跑</h2><p class=\"ds-panel-body\">内容</p></section>",
+      "css": ".ds-panel { background: #1d1b22; border: 1px solid #312d38; border-radius: 10px; padding: 14px; } .ds-panel h2 { font: 600 11px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; margin: 0 0 10px; color: #a49d90; text-transform: uppercase; letter-spacing: .12em; } .ds-panel-num { color: #d9a441; font-weight: 600; } .ds-panel-body { font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; color: #ece7df; margin: 0; }"
+    },
+    {
+      "name": "Button (default)",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Raised-panel button; hover lights the border and text brass without filling.",
+      "html": "<button class=\"ds-btn\">连续运行</button>",
+      "css": ".ds-btn { background: #232028; color: #ece7df; border: 1px solid #3d3846; border-radius: 7px; padding: 6px 12px; cursor: pointer; font: inherit; font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; } .ds-btn:hover { border-color: #8a6a2c; color: #d9a441; } .ds-btn:focus-visible { outline: 2px solid #d9a441; outline-offset: 1px; } .ds-btn:active { border-color: #d9a441; } .ds-btn:disabled { opacity: .45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Button (primary)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one brass-filled action per surface — 运行.",
+      "html": "<button class=\"ds-btn-primary\">运行</button>",
+      "css": ".ds-btn-primary { background: #d9a441; border: 1px solid #d9a441; border-radius: 7px; padding: 6px 12px; cursor: pointer; color: #221c0d; font-weight: 600; font: 600 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; } .ds-btn-primary:hover { background: #e6b558; color: #221c0d; } .ds-btn-primary:focus-visible { outline: 2px solid #d9a441; outline-offset: 1px; } .ds-btn-primary:active { background: #c9973a; } .ds-btn-primary:disabled { opacity: .45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Button (danger)",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Default geometry with clay text; the border turns clay on hover.",
+      "html": "<button class=\"ds-btn-danger\">停止</button>",
+      "css": ".ds-btn-danger { background: #232028; color: #e06c5a; border: 1px solid #3d3846; border-radius: 7px; padding: 6px 12px; cursor: pointer; font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; } .ds-btn-danger:hover { border-color: #e06c5a; color: #e06c5a; } .ds-btn-danger:focus-visible { outline: 2px solid #d9a441; outline-offset: 1px; } .ds-btn-danger:active { border-color: #e06c5a; background: #2a1512; } .ds-btn-danger:disabled { opacity: .45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Input / Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Field-dark hole in the panel; focus ring is drawn inside the field so it never breaks a panel edge.",
+      "html": "<input class=\"ds-input\" placeholder=\"例如：打开记事本，写入 hello，保存到桌面\">",
+      "css": ".ds-input { width: 100%; background: #131117; color: #ece7df; border: 1px solid #312d38; border-radius: 7px; padding: 7px 9px; font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; } .ds-input::placeholder { color: #7d7768; opacity: 1; } .ds-input:focus { outline: 2px solid #8a6a2c; outline-offset: -1px; } .ds-input:disabled { opacity: .45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Brain Card (running)",
+      "kind": "card",
+      "refersTo": "brain-card",
+      "description": "The wall's unit: mono brass handle, port, state line, and one forward action, with a 3px ok-green left edge.",
+      "html": "<div class=\"ds-bcard\"><div class=\"ds-bcard-top\"><span class=\"ds-bid\">alpha</span><span class=\"ds-bname\">写稿脑</span></div><div class=\"ds-bport\">:8765</div><div class=\"ds-bst ds-bst-on\">运行中</div><button class=\"ds-btn-danger ds-bcard-btn\">停止</button></div>",
+      "css": ".ds-bcard { background: #232028; border: 1px solid #312d38; border-left: 3px solid #7cc47f; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; } .ds-bcard-top { display: flex; align-items: baseline; gap: 8px; } .ds-bid { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 17px; font-weight: 600; color: #d9a441; letter-spacing: .02em; } .ds-bname { font: 600 13px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ece7df; } .ds-bport { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 15px; color: #a49d90; } .ds-bst { font: 11px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; color: #a49d90; } .ds-bst-on { color: #7cc47f; } .ds-bcard-btn { align-self: flex-start; padding: 3px 10px; font-size: 12px; }"
+    },
+    {
+      "name": "Brain Card (exited)",
+      "kind": "card",
+      "refersTo": "brain-card-off",
+      "description": "Same card, ash left edge, exit code in the state line, and a 启动 action instead of 停止.",
+      "html": "<div class=\"ds-bcard ds-bcard-off\"><div class=\"ds-bcard-top\"><span class=\"ds-bid\">beta</span><span class=\"ds-bname\">审校脑</span></div><div class=\"ds-bport\">:8766</div><div class=\"ds-bst\">退出 1</div><button class=\"ds-btn ds-bcard-btn\">启动</button></div>",
+      "css": ".ds-bcard-off { border-left-color: #a49d90; } .ds-bcard-off .ds-bst { color: #a49d90; } .ds-bcard-off .ds-bid { color: #d9a441; }"
+    },
+    {
+      "name": "Brain Slot",
+      "kind": "card",
+      "refersTo": "brain-slot",
+      "description": "The wall's placeholder: dashed hairline edge, ash text, 74px min-height. Dashed means absent.",
+      "html": "<div class=\"ds-slot\">空槽 · 启动档案即上墙</div>",
+      "css": ".ds-slot { background: #232028; border: 1px solid #312d38; border-left: 3px dashed #3d3846; border-radius: 8px; color: #a49d90; font: 12px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 74px; }"
+    },
+    {
+      "name": "Log Stream",
+      "kind": "custom",
+      "refersTo": "log-stream",
+      "description": "Recessed well of mono log text; keeps its scroll position across polls, dashed when empty.",
+      "html": "<pre class=\"ds-log\">── brain alpha alpha “写稿脑” (运行)\n轮 3 · 打开记事本\n\n── run task (运行)\nok=true</pre>",
+      "css": ".ds-log { background: #100f14; border: 1px solid #312d38; border-radius: 8px; padding: 10px; margin: 12px 0 0; max-height: 300px; overflow: auto; font: 12px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre-wrap; word-break: break-word; color: #cfc9be; scrollbar-color: #3d3846 #100f14; } .ds-log::selection { background: #8a6a2c; color: #fff; } .ds-log.ds-log-empty { color: #a49d90; border-style: dashed; } .ds-log::-webkit-scrollbar { width: 10px; } .ds-log::-webkit-scrollbar-thumb { background: #3d3846; border-radius: 5px; }"
+    },
+    {
+      "name": "Profile Row",
+      "kind": "nav",
+      "refersTo": "profile-row",
+      "description": "Borderless full-width selector row; selected is a lifted ground with a brass-dim outline.",
+      "html": "<button class=\"ds-prof\" role=\"option\" aria-selected=\"true\"><span class=\"ds-prof-n\">写稿</span><span class=\"ds-prof-key\">key×2</span></button>",
+      "css": ".ds-prof { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 7px; cursor: pointer; background: none; border: 0; width: 100%; text-align: left; color: #ece7df; font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; } .ds-prof:hover { background: #232028; } .ds-prof:focus-visible { outline: 2px solid #d9a441; outline-offset: 1px; } .ds-prof[aria-selected=\"true\"] { background: #2a2433; outline: 1px solid #8a6a2c; } .ds-prof-n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-prof-key { font: 11px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: #7cc47f; }"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "The only error surface: clay on clay's own ground, fixed bottom-right, cleared by every action.",
+      "html": "<div class=\"ds-toast\" role=\"alert\">档案名不能为空</div>",
+      "css": ".ds-toast { position: fixed; right: 16px; bottom: 16px; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: #2a1512; border: 1px solid #e06c5a; color: #e06c5a; font: 13px/1.5 ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif; }"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Mono pill in the header carrying binary versions.",
+      "html": "<span class=\"ds-tag\">brain: ffmgr · client: freefall</span>",
+      "css": ".ds-tag { font: 11px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; padding: 1px 7px; border-radius: 20px; border: 1px solid #312d38; color: #a49d90; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cockpit Instrument Panel",
+    "overview": "This is a panel of instruments, not a page of content. Everything the operator needs to run several brains at once sits on one charcoal field, and the first thing that field shows is the wall: one card per brain, its handle in brass monospace, its port beneath, its state in words, and the one action that matters within thumb reach. There is no configuration form as the home surface; the form lives below and to the right, where it belongs when the question is not \"what is running\" but \"what am I about to run\".\n\nDepth is tonal, never atmospheric. The world steps through four values of the same charcoal — field, base, panel, raised panel — and separates them with single-pixel hairlines. There are no gradients, no glows, no blurs, and exactly one shadow in the entire system, on the hover tooltip. Brass is the only accent that means \"act on this\"; green and clay mean \"alive\" and \"dead\" and never decorate. Numbers are monospace so that a wall of eight cards keeps its columns still while ports and exit codes change under it.\n\nDashed edges mean \"not yet a thing\": an empty slot on the wall, an empty log. Everything that exists has a solid edge.",
+    "keyCharacteristics": [
+      "Charcoal-on-charcoal tonal layering; hairlines do the separating, shadows do not.",
+      "Brass #d9a441 is the single accent and the single signal for action.",
+      "Status lives on the card's left edge as a 3px bar, never as a badge, chip, or glow.",
+      "Every number — handle, port, count, exit code — is monospace.",
+      "The wall is the first viewport; the launch pad is second; profiles and config are the two-column tail."
+    ],
+    "rules": [
+      { "name": "The Brass Means Act Rule", "body": "Brass fills only the primary button and marks only what the operator can act on — a handle, a count, a hover. If a surface is brass and you cannot click it, it is wrong. Green and clay never appear in chrome; they appear only where a brain is alive or a thing failed.", "section": "colors" },
+      { "name": "The Numbers Are Monospace Rule", "body": "Every digit the wall shows — brain handle, port, run count, exit code — is var(--mono). A proportional digit makes a wall of cards shift columns every two seconds as the poll re-renders.", "section": "typography" },
+      { "name": "The Dashed Edge Is Absence Rule", "body": "Dashed borders appear on exactly two things: an empty wall slot and an empty log. Anything with real content has a solid 1px hairline.", "section": "colors" }
+    ],
+    "dos": [
+      "Do put the wall first: brain cards above the launch pad, above profiles and config, in that order.",
+      "Do keep the left-edge 3px status bar as the only per-brain state indicator on a card.",
+      "Do set every number in var(--mono) so the wall's columns hold while it polls.",
+      "Do use brass-dim #8a6a2c for quiet brass — focus rings, hover borders, selection — and brass #d9a441 only for the primary fill, the live count, and a handle.",
+      "Do separate surfaces with a 1px hairline and a tonal step, never with a shadow.",
+      "Do give a dead brain card a forward action (启动), not just a status.",
+      "Do collapse the two-column tail at 820px and the field grid at 560px."
+    ],
+    "donts": [
+      "Don't add a gradient, a glow, a blur, or a second shadow — the tooltip's 0 2px 8px rgba(0,0,0,.5) is the whole vocabulary.",
+      "Don't add a webfont or any external asset; the stack is the platform sans and the platform mono.",
+      "Don't use ok-green or err-clay in chrome, headings, or decoration; they mean alive and failed.",
+      "Don't make a config form the first surface, and don't move the wall below the launch pad.",
+      "Don't add a transition to hover, focus, or the poll re-render.",
+      "Don't use a solid border on an empty slot or an empty log; dashed means absent.",
+      "Don't widen a brain card below 240px or tighten the wall gap below 10px.",
+      "Don't set a card's radius larger than the panel containing it, or a touched control's below 7px."
+    ]
+  }
+}

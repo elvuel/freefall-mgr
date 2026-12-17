@@ -46,8 +46,6 @@ type Profile struct {
 	// provider's vendor, which is what Env() injects.
 	Key     string            `json:"key,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
-	// MaxTurns caps the brain's turns per task; 0 means the default (100).
-	MaxTurns int `json:"max_turns,omitempty"`
 	// KeyVendors are the provider aliases this profile holds a key for. They are
 	// user-defined, not a fixed list: freefall reads key_envs from the config, so
 	// an alias here is written into [key_envs] and its key injected as
@@ -75,6 +73,8 @@ type Manager struct {
 	runs   []*Proc
 	// brainSeq numbers brains so each gets a unique handle at start.
 	brainSeq int
+	// maxTurns is the per-task turn cap sent with the last run; 0 means 100.
+	maxTurns int
 }
 
 func defaultStorePath() (string, error) {
@@ -213,7 +213,7 @@ func (m *Manager) Env(p Profile) []string {
 	// codepage (GBK on zh Windows) and the log lines carry invalid UTF-8.
 	env = append(env, "PYTHONIOENCODING=utf-8")
 	// Background runs default to 6 turns; a save sequence needs more.
-	turn := p.MaxTurns
+	turn := m.maxTurns
 	if turn <= 0 {
 		turn = 100
 	}

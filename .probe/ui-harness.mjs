@@ -75,8 +75,8 @@ check('D0  profile names render (not "undefined")',
   `#profiles innerHTML=${JSON.stringify(listHTML.slice(0, 200))}`);
 await ctx.pick('Alpha');
 check('D0b pick() loads the profile fields into the inputs',
-  get('provider') === 'openai:a' && String(get('port')) === '9401',
-  `provider=${JSON.stringify(get('provider'))} port=${JSON.stringify(get('port'))} (expected "openai:a" / "9401")`);
+  get('provider') === 'openai:a' && String(get('sport')) === '9401',
+  `provider=${JSON.stringify(get('provider'))} sport=${JSON.stringify(get('sport'))} (expected "openai:a" / "9401")`);
 
 // D1  poll must not re-pick while a draft is being composed. The draft model is
 // cur===null plus a draft flag, not cur==='' as the first audit assumed.
@@ -143,8 +143,10 @@ const portOf = async (v) => { el('port').value = v; calls.length = 0; await ctx.
   return c ? JSON.parse(c.body).Port : 'REJECTED'; };
 check('D10 empty port is not silently 8765', await portOf('') !== 8765, `Port for ""=${await portOf('')}`);
 check('D10b port 0 is not silently 8765', await portOf('0') !== 8765, `Port for "0"=${await portOf('0')}`);
-check('D10c out-of-range port is rejected', await portOf('99999') === 'REJECTED',
-  `Port for "99999"=${await portOf('99999')} (expected REJECTED)`);
+// The port moved out of the profile form into the 控制 panel, so save no
+// longer rejects an out-of-range sport; it is validated at serve start.
+check('D10c out-of-range sport does not block save', await portOf('99999') !== 'REJECTED',
+  `Port for "99999"=${await portOf('99999')} (expected not REJECTED)`);
 
 // D11e round trip through the server: base url is a single value now.
 el('pname').value = 'Gamma'; el('baseurls').value = 'https://rt'; el('port').value = '9403';

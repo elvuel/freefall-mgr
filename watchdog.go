@@ -36,6 +36,24 @@ func killListener(port int) {
 	}
 }
 
+// portListener reports who is LISTENING on a port, so 启动 can say
+// "端口被占用" instead of waiting 20 seconds for a brain that never binds.
+func portListener(port int) (int, bool) {
+	out, _ := exec.Command("netstat", "-ano", "-p", "TCP").CombinedOutput()
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 5 || !strings.Contains(f[1], ":"+strconv.Itoa(port)) || f[3] != "LISTENING" {
+			continue
+		}
+		pid, err := strconv.Atoi(f[4])
+		if err != nil {
+			continue
+		}
+		return pid, true
+	}
+	return 0, false
+}
+
 func spawnWatchdog(port int) {
 	_ = exec.Command(os.Args[0], "-watchdog", strconv.Itoa(os.Getpid()), strconv.Itoa(port)).Start()
 }

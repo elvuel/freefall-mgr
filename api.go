@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -186,12 +187,33 @@ func (m *Manager) handleServeStart(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	if pid, busy := portListener(p.Port); busy {
+		fail(w, 400, fmt.Sprintf("端口 %d 已被 pid %d 占用，换端口或先停掉它", p.Port, pid))
+		return
+	}
 	pr, err := m.StartServe(p, cfg)
 	if err != nil {
 		fail(w, 400, err.Error())
 		return
 	}
-	writeJSON(w, map[string]any{"ok": true, "ready": Ready(pr, 20*time.Second), "proc": view(pr)})
+	ready := Ready(pr, 20*time.Second)
+	why := ""
+	if !ready {
+		// The brain got far enough to print why it died; surface that instead
+		// of a bare timeout.
+		for i := len(pr.lines) - 1; i >= 0; i-- {
+			if strings.Contains(pr.lines[i], "error:") {
+				why = pr.lines[i]
+				break
+			}
+		}
+	}
+	writeJSON(w, map[string]any{"ok": true, "ready": ready, "why": why, "proc": view(pr)})
+}
+
+func (m *Manager) handleLogClear(w http.ResponseWriter, r *http.Request) {
+	m.ClearLog()
+	writeJSON(w, map[string]any{"ok": true})
 }
 
 func (m *Manager) handleServeStop(w http.ResponseWriter, r *http.Request) {
@@ -214,10 +236,19 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 		Private string `json:"private"`
 		// Brain is a brain handle (bn-N) or profile name; empty means active.
 		Brain string `json:"brain"`
+		// MaxTurns caps this task's turns; 0 means the default (100).
+		MaxTurns int `json:"max_turns"`
+		Seconds  int `json:"seconds"`
+		// Mode is dry-run / background / drive; an empty or legacy live=true
+		// body still maps to background in the UI layer.
+		Mode string `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		fail(w, 400, "JSON 解析失败: "+err.Error())
 		return
+	}
+	if body.MaxTurns > 0 {
+		m.maxTurns = body.MaxTurns
 	}
 	if strings.TrimSpace(body.Text) == "" {
 		fail(w, 400, "任务文本不能为空")
@@ -230,7 +261,9 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 		// talks to; without it the run uses the active profile.
 		for name, pr := range m.Brains() {
 			if pr.id == body.Brain || name == body.Brain {
-				q, i := m.find(name)
+				// The map key is the handle now; the run needs the profile the
+				// brain was started from, which lives on pr.prof.
+				q, i := m.find(pr.prof)
 				p, ok = q, i >= 0
 				break
 			}
@@ -252,7 +285,7 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = cfg
-	pr, err := m.StartRun(p, body.Text, body.Live, body.Private)
+	pr, err := m.StartRun(p, body.Text, body.Mode, body.Private, body.Seconds)
 	if err != nil {
 		fail(w, 400, err.Error())
 		return

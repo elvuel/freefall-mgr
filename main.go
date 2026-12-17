@@ -6,6 +6,7 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -66,6 +67,7 @@ func main() {
 	mux.HandleFunc("POST /api/serve/start", m.handleServeStart)
 	mux.HandleFunc("POST /api/serve/stop", m.handleServeStop)
 	mux.HandleFunc("POST /api/run", m.handleRun)
+	mux.HandleFunc("POST /api/log/clear", m.handleLogClear)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 
@@ -80,8 +82,15 @@ func main() {
 	}()
 
 	log.Printf("freefall-mgr 监听 http://%s  (配置 %s)", *addr, m.Path())
+	// 0.0.0.0 is a legal bind but the server has no auth: say so, and open the
+	// browser on loopback so the URL always resolves.
+	browse := *addr
+	if h, po, err := net.SplitHostPort(*addr); err == nil && (h == "0.0.0.0" || h == "::" || h == "") {
+		log.Printf("警告：绑定 %s 且无鉴权，勿暴露到不受信网络", *addr)
+		browse = "127.0.0.1:" + po
+	}
 	if *open {
-		go openBrowser("http://" + *addr)
+		go openBrowser("http://" + browse)
 	}
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)

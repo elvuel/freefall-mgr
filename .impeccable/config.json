@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "cascadia mono",
+        "createdAt": "2026-12-17T09:12:24.884Z",
+        "reason": "Cascadia Mono 是 --mono 栈里的 Windows 平台等宽面，与 DESIGN.md 的 ui-monospace 栈同源，非新增品牌面"
+      }
+    ]
+  }
+}

@@ -26,6 +26,9 @@ type Proc struct {
 	display string
 	// port is the brain's listen port, recorded at start for the UI.
 	port  int
+	// prof is the profile this brain was started from, so a bare name can
+	// still find it after the handle-keyed map stopped holding names.
+	prof  string
 	label string
 	lines  []string
 	done   chan struct{}
@@ -87,9 +90,8 @@ func pump(p *Proc, r io.Reader) {
 // StartServe launches `freefall serve` for a profile. The profile's TOML is
 // written next to the process so --config can point at it.
 func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
-	if old := m.brains[p.Name]; old != nil && old.Running() {
-		return nil, fmt.Errorf("档案「%s」已有一个 brain 在跑 (pid %d)，先停止", p.Name, old.PID())
-	}
+	// One profile may run several brains at once; each gets its own handle bn-N
+	// and its own port, so the map is keyed by handle, not profile name.
 	// freefall-brain.cmd already appends `serve`, so only its flags go here.
 	args := []string{"--port", fmt.Sprint(p.Port)}
 	if p.Provider != "" {
@@ -118,7 +120,8 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 		}
 		pr.display = brainName(taken)
 		pr.port = p.Port
-		m.brains[p.Name] = pr
+		pr.prof = p.Name
+		m.brains[pr.id] = pr
 		m.mu.Unlock()
 		spawnWatchdog(p.Port)
 	}
@@ -140,14 +143,25 @@ func ensureApp(name string) {
 	time.Sleep(2 * time.Second)
 }
 
-func (m *Manager) StartRun(p Profile, text string, live bool, priv string) (*Proc, error) {
-	mode := "dry-run"
-	if live {
-		mode = "background"
+// bringToFront makes the bound app the foreground window: background mode
+// denies clicks that land outside the shared window (off_target_window), and
+// a freshly started app is not necessarily frontmost.
+func bringToFront(name string) {
+	stem := strings.TrimSuffix(name, ".exe")
+	script := `$w=New-Object -ComObject WScript.Shell; foreach($p in (Get-Process | Where-Object { $_.ProcessName -like '` + stem + `' }) { try { $w.AppActivate($p.Id) } catch {} }`
+	_ = exec.Command("powershell", "-NoProfile", "-Command", script).Run()
+	time.Sleep(500 * time.Millisecond)
+}
+
+func (m *Manager) StartRun(p Profile, text string, mode string, priv string, seconds int) (*Proc, error) {
+	if mode != "background" && mode != "drive" {
+		mode = "dry-run"
+	}
+	if mode == "background" {
 		// Windows background refuses modifier shortcuts and drive mode has no
 		// consent flow here, so tell the planner to stay off modifiers.
 		orig := text
-		text += "\n（约束：background 模式不支持带修饰键的快捷键；必须把任务的所有步骤做完才结束，不要中途 stop）"
+		text += "\n（约束：background 模式不支持带修饰键的快捷键，禁用 ctrl+l/ctrl+t/ctrl+w 等；地址栏用点击或元素定位聚焦；type 文本不要带换行符；每次点击/输入前先 focus 目标 app 的窗口，否则报 off_target_window；若该 app 有多个窗口，只操作带黄边框的 private 窗口；必须把任务的所有步骤做完才结束，不要中途 stop）"
 		// Save-like tasks truncate silently without an explicit confirm step.
 		if strings.ContainsAny(orig, "保存导出下载另存") {
 			text += "：最后必须点击对话框里的确认/保存按钮，没点就不算完成"
@@ -165,13 +179,17 @@ func (m *Manager) StartRun(p Profile, text string, live bool, priv string) (*Pro
 	// refused with no_target_app. Only meaningful in live mode. The client
 	// enumerates windows at start, so a bound app that is not up yet makes it
 	// fail with "no visible window"; launch it first and give it a moment.
-	if live && priv != "" {
+	if mode != "dry-run" && priv != "" {
 		ensureApp(priv)
+		bringToFront(priv)
 		args = append(args, "--private", priv)
 	}
 	// The client's default 30s is too short for a model round trip plus
-	// execution; give it a real budget.
-	args = append(args, "--seconds", "90")
+	// execution; give it a real budget, overridable per run.
+	if seconds <= 0 {
+		seconds = 90
+	}
+	args = append(args, "--seconds", fmt.Sprint(seconds))
 	pr, err := m.spawn("run", fmt.Sprintf("run[%s] %q", mode, text), m.bins.Client, args, m.Env(p))
 	if err != nil {
 		return nil, err
@@ -234,11 +252,21 @@ func killTree(p *Proc) error {
 	return p.cmd.Process.Kill()
 }
 
-// StopServe kills the brain of one profile and forgets it.
+// StopServe kills one brain by handle (bn-N); a bare profile name stops the
+// first brain of that profile, which is what the old single-brain UI passed.
 func (m *Manager) StopServe(name string) error {
 	m.mu.Lock()
 	p := m.brains[name]
-	delete(m.brains, name)
+	key := name
+	if p == nil {
+		for k, b := range m.brains {
+			if b.prof == name {
+				p, key = b, k
+				break
+			}
+		}
+	}
+	delete(m.brains, key)
 	m.mu.Unlock()
 	if p == nil || !p.Running() {
 		return nil
@@ -247,6 +275,23 @@ func (m *Manager) StopServe(name string) error {
 }
 
 // Brains returns a copy of the running-brain table.
+// ClearLog wipes the captured output of every brain and run, so the wall's
+// log can be emptied without restarting anything.
+func (m *Manager) ClearLog() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, pr := range m.brains {
+		pr.mu.Lock()
+		pr.lines = nil
+		pr.mu.Unlock()
+	}
+	for _, pr := range m.runs {
+		pr.mu.Lock()
+		pr.lines = nil
+		pr.mu.Unlock()
+	}
+}
+
 func (m *Manager) Brains() map[string]*Proc {
 	m.mu.Lock()
 	defer m.mu.Unlock()
