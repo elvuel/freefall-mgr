@@ -65,7 +65,9 @@ Readiness is not "the process is alive": we wait for the brain to print
 
 `GET /api/state`, `POST /api/profiles`, `DELETE /api/profiles?name=`,
 `POST /api/activate?name=`, `POST /api/keys`, `POST /api/serve/start?name=&port=`,
-`POST /api/serve/stop`, `POST /api/run`, `POST /api/log/clear`, `GET /api/import`.
+`POST /api/serve/stop`, `POST /api/run`, `POST /api/run/stop`,
+`POST /api/log/clear`, `GET /api/import`. Full documentation with examples,
+parameters and constraints: [API.md](API.md).
 
 ## Binding model: brain vs run
 
