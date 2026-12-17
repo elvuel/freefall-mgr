@@ -68,6 +68,7 @@ func main() {
 	mux.HandleFunc("POST /api/serve/stop", m.handleServeStop)
 	mux.HandleFunc("POST /api/run", m.handleRun)
 	mux.HandleFunc("POST /api/log/clear", m.handleLogClear)
+	mux.HandleFunc("POST /api/run/stop", m.handleRunStop)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 

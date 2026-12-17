@@ -211,6 +211,34 @@ func (m *Manager) handleServeStart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true, "ready": ready, "why": why, "proc": view(pr)})
 }
 
+// handleRunStop kills one in-flight run by handle; the queue loop watches the
+// same flag and abandons its remaining lines.
+func (m *Manager) handleRunStop(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		fail(w, 400, "缺 name")
+		return
+	}
+	m.mu.Lock()
+	var pr *Proc
+	for _, p := range m.runs {
+		if p.id == name {
+			pr = p
+			break
+		}
+	}
+	m.mu.Unlock()
+	if pr == nil {
+		fail(w, 404, "没有这个 run: "+name)
+		return
+	}
+	if err := killTree(pr); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
 func (m *Manager) handleLogClear(w http.ResponseWriter, r *http.Request) {
 	m.ClearLog()
 	writeJSON(w, map[string]any{"ok": true})

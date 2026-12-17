@@ -165,6 +165,7 @@
       <div class="lgrow"><label for="brain"><span data-i18n="brainl">brain</span><span class="tip" data-i18n-tip="braint" data-tip="这条任务交给哪个 brain；空=当前档案">?</span></label>
       <select id="brain" data-i18n-t="braint" title="这条任务交给哪个 brain；空=当前档案"></select></div>
       <button type="button" id="runbtn" class="primary" onclick="runTask()" data-i18n="run">运行</button>
+      <button type="button" id="stoprunbtn" onclick="stopRun()" hidden data-i18n="stoprun">停止运行</button>
     </div>
     <p class="muted" style="margin:8px 0 0" data-i18n="launchnote">不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。</p>
     <label for="queue" style="margin-top:12px" data-i18n="queuel">连续运行队列（一行一个任务，依次跑）</label>
@@ -270,7 +271,7 @@ const STR = {
     bu:'Base URL 覆盖', but:'覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。',
     key:'API Key', keyt:'该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。', keyph:'这个 provider 的 key，留空=不设置',
     save:'保存档案', del:'删除档案', sport:'serve 端口', sportt:'这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。',
-    startbrain:'启动 brain', stop:'停止', imported:'导入的 provider', close:'关闭',
+    startbrain:'启动 brain', stop:'停止', stoprun:'停止运行', queuecancel:'队列已取消', imported:'导入的 provider', close:'关闭',
     slotfull:'空槽 · 启动档案即上墙', slot:'空槽', exited:'退出', curprof:'当前档案', start:'启动', copylog:'复制', clearlog:'清空',
     logrun:'(运行)', logexit:'(退出', notready:'brain 未在 20 秒内就绪，看输出',
     namereq:'档案名不能为空', delconf:n=>`删除档案「${n}」？密钥会一起丢。`,
@@ -295,7 +296,7 @@ const STR = {
     bu:'Base URL override', but:'override this provider api base url (e.g. your own proxy); blank uses the vendor default.',
     key:'API Key', keyt:'this provider api key. kept in memory only, injected as env at spawn; refill after a manager restart.', keyph:'this provider key, blank = unset',
     save:'Save profile', del:'Delete profile', sport:'serve port', sportt:'this brain serve port; per brain, prefilled from the profile on select.',
-    startbrain:'Start brain', stop:'Stop', imported:'Imported providers', close:'Close',
+    startbrain:'Start brain', stop:'Stop', stoprun:'Stop run', queuecancel:'queue cancelled', imported:'Imported providers', close:'Close',
     slotfull:'empty slot · start a profile to fill it', slot:'empty slot', exited:'exited', curprof:'current profile', start:'Start', copylog:'Copy', clearlog:'Clear',
     logrun:'(running)', logexit:'(exited', notready:'brain not ready in 20s, see output',
     namereq:'profile name required', delconf:n=>`Delete profile “${n}”? its keys go too.`,
@@ -365,6 +366,8 @@ function render() {
   $('stopbtn').disabled = busy;
   $('runbtn').disabled = busy;
   $('tasktext').disabled = busy;
+  const lastrun = (S.runs || [])[(S.runs || []).length - 1];
+  $('stoprunbtn').hidden = !(lastrun && lastrun.running);
 
   // The wall: one card per brain, state first, the live action within reach.
   // An exited brain's card still carries a forward action: 启动.
@@ -489,6 +492,16 @@ async function startServe() {
 
 async function stopServe() { await act(async () => { S = await api('/api/serve/stop?name=' + encodeURIComponent(cur || ''), 'POST', {}); }); }
 
+// stopRun kills the in-flight run; the queue loop sees the same stop flag.
+let queueCancel = false;
+async function stopRun() {
+  const runs = (S && S.runs) || [];
+  const last = runs[runs.length - 1];
+  if (!last || !last.running) return;
+  queueCancel = true;
+  await act(async () => { await api('/api/run/stop?name=' + encodeURIComponent(last.id || ''), 'POST', {}); });
+}
+
 // Per-brain control from the wall.
 async function startBrain(name) {
   await act(async () => {
@@ -524,8 +537,10 @@ async function runQueue() {
   const mode = $('mode').value;
   const priv = mode === 'dry-run' ? '' : $('priv').value.trim();
   $('queuebtn').disabled = true;
+  queueCancel = false;
   try {
     for (const text of lines) {
+      if (queueCancel) { toast(t('queuecancel')); break; }
       // The planner is a model: it sometimes emits a modifier shortcut or
       // stops early. Retry the line until it lands clean, twice at most.
       let last = null;

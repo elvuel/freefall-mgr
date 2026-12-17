@@ -195,6 +195,8 @@ func (m *Manager) StartRun(p Profile, text string, mode string, priv string, sec
 		return nil, err
 	}
 	m.mu.Lock()
+	m.runSeq++
+	pr.id = fmt.Sprintf("run-%d", m.runSeq)
 	m.runs = append(m.runs, pr)
 	if len(m.runs) > 20 {
 		m.runs = m.runs[len(m.runs)-20:]

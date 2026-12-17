@@ -73,6 +73,8 @@ type Manager struct {
 	runs   []*Proc
 	// brainSeq numbers brains so each gets a unique handle at start.
 	brainSeq int
+	// runSeq numbers runs the same way, so /api/run/stop has a handle to kill.
+	runSeq int
 	// maxTurns is the per-task turn cap sent with the last run; 0 means 100.
 	maxTurns int
 }
