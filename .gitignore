@@ -2,6 +2,7 @@
 *.exe
 *.exe~
 ffmgr
+/freefall-mgr
 
 # 测试夹具的依赖与产物
 .probe/node_modules/

@@ -18,20 +18,20 @@ import (
 // so the UI can show what the brain said, including the "brain listening on"
 // line that proves it came up.
 type Proc struct {
-	mu     sync.Mutex
-	cmd    *exec.Cmd
-	kind   string // "serve" | "run"
+	mu   sync.Mutex
+	cmd  *exec.Cmd
+	kind string // "serve" | "run"
 	// id is a brain's unique handle, assigned at start, so later calls and the
 	// UI can refer to it without the profile name.
 	id string
 	// display is a human-friendly unique nickname, also assigned at start.
 	display string
 	// port is the brain's listen port, recorded at start for the UI.
-	port  int
+	port int
 	// prof is the profile this brain was started from, so a bare name can
 	// still find it after the handle-keyed map stopped holding names.
 	prof  string
-	label string
+	label  string
 	lines  []string
 	done   chan struct{}
 	exited bool
@@ -89,6 +89,15 @@ func pump(p *Proc, r io.Reader) {
 	}
 }
 
+// bundledPython names the interpreter freefall ships beside the brain
+// launcher. The Windows bundle carries python.exe; the unix bundles do not.
+func bundledPython() string {
+	if runtime.GOOS == "windows" {
+		return "python.exe"
+	}
+	return "python3"
+}
+
 // patchDirOr returns the .ffpatch dir next to the exe, or "" when absent.
 func patchDirOr(exe string) string {
 	p := filepath.Join(filepath.Dir(exe), ".ffpatch")
@@ -139,7 +148,7 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 	// the patch dir exists, skip brain.cmd and boot the bundled python with
 	// a bootstrap that inserts .ffpatch at the head of sys.path.
 	if pd, ok := patchDir(); ok {
-		py := filepath.Join(filepath.Dir(m.bins.Brain), "brain", "python", "python.exe")
+		py := filepath.Join(filepath.Dir(m.bins.Brain), "brain", "python", bundledPython())
 		boot := fmt.Sprintf("import sys,runpy;sys.path.insert(0,%q);sys.argv=[%q]+sys.argv[1:];runpy.run_module(%q,run_name=%q)",
 			pd, "freefall", "freefall.cli", "__main__")
 		// brain.cmd appends `serve` itself; the bootstrap must too.
@@ -170,12 +179,23 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 // ensureApp starts a bound app if it is not already running, then waits a
 // moment for its window: the client enumerates windows the instant it starts.
 func ensureApp(name string) {
-	stem := strings.TrimSuffix(name, ".exe")
-	out, _ := exec.Command("tasklist", "/FI", "IMAGENAME eq "+stem+".exe", "/NH").CombinedOutput()
-	if strings.Contains(string(out), stem+".exe") {
+	if runtime.GOOS == "windows" {
+		stem := strings.TrimSuffix(name, ".exe")
+		out, _ := exec.Command("tasklist", "/FI", "IMAGENAME eq "+stem+".exe", "/NH").CombinedOutput()
+		if strings.Contains(string(out), stem+".exe") {
+			return
+		}
+		_ = exec.Command("cmd.exe", "/C", "start", "", name).Start()
+		time.Sleep(2 * time.Second)
 		return
 	}
-	_ = exec.Command("cmd.exe", "/C", "start", "", name).Start()
+	// unix: pgrep -x matches the process name exactly. A miss is harmless —
+	// `open -a` on an already-running app only activates it.
+	stem := strings.TrimSuffix(name, ".app")
+	if out, err := exec.Command("pgrep", "-x", stem).CombinedOutput(); err == nil && len(out) > 0 {
+		return
+	}
+	_ = exec.Command("open", "-a", name).Start()
 	time.Sleep(2 * time.Second)
 }
 
@@ -183,9 +203,15 @@ func ensureApp(name string) {
 // denies clicks that land outside the shared window (off_target_window), and
 // a freshly started app is not necessarily frontmost.
 func bringToFront(name string) {
-	stem := strings.TrimSuffix(name, ".exe")
-	script := `$w=New-Object -ComObject WScript.Shell; foreach($p in (Get-Process | Where-Object { $_.ProcessName -like '` + stem + `' }) { try { $w.AppActivate($p.Id) } catch {} }`
-	_ = exec.Command("powershell", "-NoProfile", "-Command", script).Run()
+	if runtime.GOOS == "windows" {
+		stem := strings.TrimSuffix(name, ".exe")
+		script := `$w=New-Object -ComObject WScript.Shell; foreach($p in (Get-Process | Where-Object { $_.ProcessName -like '` + stem + `' }) { try { $w.AppActivate($p.Id) } catch {} }`
+		_ = exec.Command("powershell", "-NoProfile", "-Command", script).Run()
+		time.Sleep(500 * time.Millisecond)
+		return
+	}
+	q := strings.ReplaceAll(name, `"`, `\"`)
+	_ = exec.Command("osascript", "-e", `tell application "`+q+`" to activate`).Run()
 	time.Sleep(500 * time.Millisecond)
 }
 
@@ -247,6 +273,9 @@ func (m *Manager) StartRun(p Profile, text string, mode string, priv string, sec
 func (m *Manager) spawn(kind, label, bin string, args, env []string) (*Proc, error) {
 	cmd := exec.Command(bin, args...)
 	cmd.Env = env
+	// Own process group, so killTree can take the whole tree with one signal.
+	// Without this, killing a wrapper script orphans the real listener.
+	setProcGroup(cmd)
 	p := &Proc{cmd: cmd, kind: kind, label: label, done: make(chan struct{})}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -257,7 +286,13 @@ func (m *Manager) spawn(kind, label, bin string, args, env []string) (*Proc, err
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("启动 %s 失败: %w（freefall 在 PATH 上吗？可用 -bin 指定路径）", bin, err)
+		// Name the flag that actually overrides this binary: -brain for the
+		// brain launcher, -client for the native client.
+		flag := "-client"
+		if kind == "serve" {
+			flag = "-brain"
+		}
+		return nil, fmt.Errorf("启动 %s 失败: %w（在 PATH 上找不到，可用 %s 指定路径）", bin, err, flag)
 	}
 	go func() {
 		var wg sync.WaitGroup
@@ -265,6 +300,9 @@ func (m *Manager) spawn(kind, label, bin string, args, env []string) (*Proc, err
 		go func() { defer wg.Done(); pump(p, stdout) }()
 		go func() { defer wg.Done(); pump(p, stderr) }()
 		wg.Wait()
+		// Reap the child. Without this every stopped brain leaves a zombie on
+		// unix, and ProcessState stays nil so ExitCode is永远 0.
+		_ = cmd.Wait()
 		p.mu.Lock()
 		p.exited = true
 		if cmd.ProcessState != nil {
@@ -276,21 +314,13 @@ func (m *Manager) spawn(kind, label, bin string, args, env []string) (*Proc, err
 	return p, nil
 }
 
-// killTree stops a child and everything it started. On Windows the brain is
-// freefall-brain.cmd, a batch wrapper around a bundled python, so killing the
-// cmd.exe process leaves python holding the port; /T walks the tree.
+// killTree stops a child and everything it started. The mechanism is
+// platform-shaped and lives in proc_windows.go / proc_unix.go.
 func killTree(p *Proc) error {
 	if p == nil || p.cmd == nil || p.cmd.Process == nil {
 		return nil
 	}
-	if runtime.GOOS == "windows" {
-		out, err := exec.Command("taskkill", "/T", "/F", "/PID", fmt.Sprint(p.cmd.Process.Pid)).CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("taskkill: %s", strings.TrimSpace(string(out)))
-		}
-		return nil
-	}
-	return p.cmd.Process.Kill()
+	return killTreeOS(p)
 }
 
 // StopServe kills one brain by handle (bn-N); a bare profile name stops the

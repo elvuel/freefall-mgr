@@ -426,7 +426,6 @@ function pick(name) {
   $('sport').value = p.port || 8765;
   $('baseurls').value = p.base_url || '';
   $('pkey').value = p.key || '';
-  syncDecider();
   render();
   // Selection is activation: 启动 and 运行 act on the active profile.
   api('/api/activate?name=' + encodeURIComponent(name), 'POST').then(s => { S = s; render(); }).catch(() => {});
@@ -599,7 +598,6 @@ function setProviderVendor(v) {
   const cur = $('provider').value;
   const model = cur.includes(':') ? cur.slice(cur.indexOf(':') + 1) : '';
   $('provider').value = v + (model ? ':' + model : '');
-  syncDecider();
 }
 
 // Imported candidates from other agents' configs, held until the user picks.

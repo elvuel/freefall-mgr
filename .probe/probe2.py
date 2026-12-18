@@ -1,8 +1,17 @@
 """Focused follow-ups: JSON tag mismatches and the null-profiles shape."""
 import json, os, sys, urllib.request, urllib.error, urllib.parse
 
+def _config_dir():
+    """Mirrors Go's os.UserConfigDir(): %APPDATA% on Windows,
+    ~/Library/Application Support on macOS, $XDG_CONFIG_HOME else."""
+    if sys.platform == "win32":
+        return os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
+    if sys.platform == "darwin":
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+
 BASE = "http://127.0.0.1:17878"
-STORE = os.path.join(os.environ["APPDATA"], "freefall-mgr", "profiles.json")
+STORE = os.path.join(_config_dir(), "freefall-mgr", "profiles.json")
 TOML = os.path.join(os.path.dirname(STORE), "profile-tagtest.toml")
 
 def call(method, path, body=None):

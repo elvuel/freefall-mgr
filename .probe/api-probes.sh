@@ -2,13 +2,26 @@
 # API-observable probe suite for freefall-mgr. Run against a live server on $B.
 # All assertions print PASS/FAIL with the observed value.
 B=${B:-http://127.0.0.1:17878}
-STORE="$APPDATA/freefall-mgr/profiles.json"
 D="$(dirname "$0")"
+# Per-OS store dir, mirroring store.go defaultStorePath (os.UserConfigDir).
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*|Windows_NT) CFG="${APPDATA:-$HOME/AppData/Roaming}" ;;
+  Darwin)                          CFG="$HOME/Library/Application Support" ;;
+  *)                               CFG="${XDG_CONFIG_HOME:-$HOME/.config}" ;;
+esac
+STOREDIR="$CFG/freefall-mgr"
+STORE="$STOREDIR/profiles.json"
 pass=0; failn=0
 ok(){ pass=$((pass+1)); printf 'PASS  %s\n' "$1"; }
 no(){ failn=$((failn+1)); printf 'FAIL  %s\n      observed: %s\n' "$1" "$2"; }
+# python3 on macOS/Linux, bare python on Windows; probe for whichever exists.
+if [ -z "${PY:-}" ]; then
+  if command -v python3 >/dev/null 2>&1; then PY=python3
+  elif command -v python >/dev/null 2>&1; then PY=python
+  else echo "api-probes: no python3 or python on PATH" >&2; PY=python3; fi
+fi
 # py reads stdin as utf-8 and prints ascii-safe
-py(){ python -c "$1" 2>&1 | sed 's/[^ -~]/?/g'; }
+py(){ "$PY" -c "$1" 2>&1 | sed 's/[^ -~]/?/g'; }
 
 st(){ curl -s "$B/api/state"; }
 code(){ curl -s -o /dev/null -w '%{http_code}' "$@"; }
@@ -72,7 +85,7 @@ echo "=== B9  base-URL line with an empty key emits invalid TOML (defect 11) ===
 printf '%s' '{"Name":"tomltest","Provider":"p","Port":9101,"BaseURLs":{"":"https://x"}}' > "$D/p-toml.json"
 curl -s -o /dev/null -X POST $B/api/profiles --data-binary @"$D/p-toml.json"
 curl -s -o /dev/null -X POST $B/api/serve/start
-t="$APPDATA/freefall-mgr/profile-tomltest.toml"
+t="$STOREDIR/profile-tomltest.toml"
 if [ -f "$t" ]; then
   line=$(py "
 import io

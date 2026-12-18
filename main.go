@@ -39,9 +39,6 @@ func main() {
 	if *client != "" {
 		bins.Client = *client
 	}
-	if *client != "" {
-		bins.Client = *client
-	}
 	m, err := NewManager(bins)
 	if err != nil {
 		log.Fatal(err)
@@ -74,7 +71,9 @@ func main() {
 
 	go func() {
 		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		// SIGHUP matters on unix: closing a terminal window sends it to the
+		// foreground group, and without it the brains outlive the manager.
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		<-sig
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -94,6 +93,9 @@ func main() {
 		go openBrowser("http://" + browse)
 	}
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatal(err)
+		// log.Fatal would os.Exit past the deferred shutdown, leaving brains up.
+		log.Print(err)
+		shutdown()
+		os.Exit(1)
 	}
 }

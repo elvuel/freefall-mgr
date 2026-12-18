@@ -1,12 +1,21 @@
 """API-observable probe suite for freefall-mgr. No shell quoting, UTF-8 clean.
 
-Usage: python -I .probe/probe.py [base_url]
+Usage: python3 -I .probe/probe.py [base_url]   (python on Windows)
 Exits 0 when every assertion passes.
 """
 import json, os, sys, time, urllib.request, urllib.error, urllib.parse
 
+def _config_dir():
+    """Mirrors Go's os.UserConfigDir(): %APPDATA% on Windows,
+    ~/Library/Application Support on macOS, $XDG_CONFIG_HOME else."""
+    if sys.platform == "win32":
+        return os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
+    if sys.platform == "darwin":
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:17878"
-STORE = os.path.join(os.environ["APPDATA"], "freefall-mgr", "profiles.json")
+STORE = os.path.join(_config_dir(), "freefall-mgr", "profiles.json")
 TOMLDIR = os.path.dirname(STORE)
 
 P = F = 0

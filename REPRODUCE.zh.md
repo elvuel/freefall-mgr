@@ -49,8 +49,8 @@ brain 是安装版 python 包，落在 `<安装目录>/…/site-packages/freefal
 
 ## 3. 复现步骤
 
-1. `go build -o freefall-mgr.exe .`
-2. `./freefall-mgr.exe`（自动开浏览器；或 `-open=false`）。
+1. `go build -o freefall-mgr .`（Windows 上改成 `-o freefall-mgr.exe`）。
+2. `./freefall-mgr`（自动开浏览器；或 `-open=false`）。
 3. 网页新建档案：Provider `openai-compatible:unbound`、Decider 留空、Base URL 与 key 填自家代理、
    最大轮数留空（默认 100）；保存。
 4. 「控制」里填 serve 端口（默认 8765）→ 启动 brain → Brain列表出现 bn-N。

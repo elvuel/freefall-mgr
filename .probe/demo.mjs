@@ -2,13 +2,25 @@
 // Run: node demo.mjs   (expects freefall-mgr already listening on 7878)
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 const BASE = 'http://127.0.0.1:7878';
-const FILE = process.env.USERPROFILE + '\\Desktop\\hello_freefall.txt';
+const FILE = join(homedir(), 'Desktop', 'hello_freefall.txt');
+// The app the demo binds to: notepad on Windows, TextEdit on macOS, gedit else.
+const APP = process.platform === 'win32' ? 'notepad'
+  : process.platform === 'darwin' ? 'TextEdit' : 'gedit';
+// Chrome sits somewhere different per OS; undefined falls back to the
+// playwright-installed browser when no system Chrome is found.
+const CHROME = process.platform === 'win32'
+  ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+  : process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : '/usr/bin/google-chrome';
 const step = async (p, msg, ms = 700) => { console.log('· ' + msg); await p.waitForTimeout(ms); };
 
 const b = await chromium.launch({
-  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  executablePath: existsSync(CHROME) ? CHROME : undefined,
 });
 const p = await b.newPage();
 await p.goto(BASE);
@@ -31,7 +43,7 @@ await p.click('#startbtn');                   await step(p, '启动 brain', 4000
 await p.fill('#tasktext', '打开记事本，写入hello Freefall，保存到桌面 hello_freefall.txt');
 await step(p, '任务文本填好');
 await p.check('#live');                       await step(p, '勾 background');
-await p.fill('#priv', 'notepad');             await step(p, '绑定 app = notepad');
+await p.fill('#priv', APP);                await step(p, `绑定 app = ${APP}`);
 for (let att = 1; att <= 3; att++) {
   await p.click('#runbtn');                   await step(p, `点运行（第 ${att} 次）`);
   for (let i = 0; i < 90; i++) {

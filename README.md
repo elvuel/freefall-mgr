@@ -16,8 +16,8 @@ config profiles, fire one-shot tasks or a sequential queue. Single binary, no
 external dependencies, binds 127.0.0.1 by default.
 
 ```
-go build -o freefall-mgr.exe .
-./freefall-mgr.exe            # opens http://127.0.0.1:7878
+go build -o freefall-mgr .    # on Windows: -o freefall-mgr.exe
+./freefall-mgr                # opens http://127.0.0.1:7878
 ```
 
 Flags: `-addr` listen address, `-brain` / `-client` to point at the two

@@ -63,8 +63,8 @@ gate/dispatch (diagnostics).
 
 ## 3. Reproduction steps
 
-1. `go build -o freefall-mgr.exe .`
-2. `./freefall-mgr.exe` (opens the browser; or `-open=false`).
+1. `go build -o freefall-mgr .` (on Windows: `-o freefall-mgr.exe`).
+2. `./freefall-mgr` (opens the browser; or `-open=false`).
 3. In the web UI create a profile: Provider `openai-compatible:unbound`,
    Decider blank, Base URL and key your own proxy, turns blank (default 100);
    save.

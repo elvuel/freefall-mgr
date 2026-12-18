@@ -5,11 +5,27 @@
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { rmSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const PORT = 17890;
 const BASE = `http://127.0.0.1:${PORT}`;
-const STORE = process.env.APPDATA + '\\freefall-mgr\\profiles.json';
+// Per-OS store dir, mirroring store.go defaultStorePath (os.UserConfigDir).
+const CFG = process.platform === 'win32'
+  ? (process.env.APPDATA || join(process.env.USERPROFILE || homedir(), 'AppData', 'Roaming'))
+  : process.platform === 'darwin'
+    ? join(homedir(), 'Library', 'Application Support')
+    : (process.env.XDG_CONFIG_HOME || join(homedir(), '.config'));
+const STORE = join(CFG, 'freefall-mgr', 'profiles.json');
+// freefall-mgr.exe on Windows, freefall-mgr elsewhere; $MGR overrides.
+const MGR = process.env.MGR || (process.platform === 'win32' ? './freefall-mgr.exe' : './freefall-mgr');
+// Chrome sits somewhere different per OS; undefined falls back to the
+// playwright-installed browser when no system Chrome is found.
+const CHROME = process.platform === 'win32'
+  ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+  : process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : '/usr/bin/google-chrome';
 
 let pass = 0, fail = 0;
 const check = (name, ok, detail = '') => {
@@ -18,12 +34,14 @@ const check = (name, ok, detail = '') => {
 };
 
 if (existsSync(STORE)) rmSync(STORE);
-const srv = spawn('./freefall-mgr.exe', ['-addr', `127.0.0.1:${PORT}`, '-open=false'],
+const srv = spawn(MGR, ['-addr', `127.0.0.1:${PORT}`, '-open=false'],
   { cwd: join(import.meta.dirname, '..'), stdio: 'ignore' });
+// Without this, ENOENT (missing binary) surfaces as an uncaught throw.
+srv.on('error', e => { console.error(`browser: cannot start ${MGR}: ${e.message}`); process.exit(1); });
 await new Promise(r => setTimeout(r, 1200));
 
 const browser = await chromium.launch({
-  executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  executablePath: existsSync(CHROME) ? CHROME : undefined,
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];

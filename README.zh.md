@@ -15,8 +15,8 @@ Freefall 的本地管理界面：启停多个 brain、切换 agent 配置档案�
 单二进制、无外部依赖、只绑 127.0.0.1。
 
 ```
-go build -o freefall-mgr.exe .
-./freefall-mgr.exe            # 打开 http://127.0.0.1:7878
+go build -o freefall-mgr .    # Windows 上改成 -o freefall-mgr.exe
+./freefall-mgr                # 打开 http://127.0.0.1:7878
 ```
 
 参数：`-addr` 监听地址，`-brain` / `-client` 指定两个可执行文件，`-open=false` 不开浏览器。

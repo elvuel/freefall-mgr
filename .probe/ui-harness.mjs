@@ -29,6 +29,7 @@ function el(id) {
     addEventListener: (t, fn) => { listeners[id] = fn; },
     insertAdjacentHTML: (_, html) => { s.innerHTML += html; },
     focus: () => {},
+    classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
     get style() { return s.style; },
   };
   els.set(id, o); return o;
@@ -36,10 +37,19 @@ function el(id) {
 const calls = [];
 let pollFn = null;
 const ctx = {
-  document: { getElementById: el }, console,
+  document: {
+    getElementById: el,
+    documentElement: { dataset: {} },
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+  }, console,
+  navigator: { clipboard: { writeText: async () => {} } },
   fetch: async (u, init) => { calls.push({ url: u, method: init?.method || 'GET', body: init?.body }); return fetch(BASE + u, init); },
   setInterval: (fn) => { pollFn = fn; return 1; },
   confirm: () => true,
+  // index.html reads ff-lang / theme from localStorage at top level, so the
+  // context needs one or the script throws before any assertion runs.
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   setTimeout, clearTimeout, JSON, Math, String, Object, Array, Error, Promise, encodeURIComponent,
 };
 ctx.globalThis = ctx;
