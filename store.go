@@ -46,6 +46,11 @@ type Profile struct {
 	// provider's vendor, which is what Env() injects.
 	Key     string            `json:"key,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
+	// Drive lets clients other than the app that started the brain ask for
+	// Drive (real mouse and keyboard). freefall's gate is off by default and
+	// only readable from the config, so a profile that runs drive tasks must
+	// say so here.
+	Drive bool `json:"drive,omitempty"`
 	// KeyVendors are the provider aliases this profile holds a key for. They are
 	// user-defined, not a fixed list: freefall reads key_envs from the config, so
 	// an alias here is written into [key_envs] and its key injected as
@@ -362,6 +367,10 @@ func ConfigTOML(p Profile, keys map[string]string) string {
 	}
 	if p.STT != "" {
 		fmt.Fprintf(&b, "stt = %q\n", p.STT)
+	}
+	// freefall's Drive gate is config-only; serve --drive is the CLI equivalent.
+	if p.Drive {
+		b.WriteString("drive_allowed = true\n")
 	}
 	// A single override, attached to the vendor the provider string names, so
 	// the user never types the vendor here.

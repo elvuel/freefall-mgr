@@ -149,10 +149,15 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 	// a bootstrap that inserts .ffpatch at the head of sys.path.
 	if pd, ok := patchDir(); ok {
 		py := filepath.Join(filepath.Dir(m.bins.Brain), "brain", "python", bundledPython())
-		boot := fmt.Sprintf("import sys,runpy;sys.path.insert(0,%q);sys.argv=[%q]+sys.argv[1:];runpy.run_module(%q,run_name=%q)",
-			pd, "freefall", "freefall.cli", "__main__")
-		// brain.cmd appends `serve` itself; the bootstrap must too.
-		execPath, spawnArgs = py, append([]string{"-c", boot, "serve"}, args...)
+		// The bundled python only exists beside an installed brain. A dev
+		// launcher (or a bare name) has no such directory, so boot the
+		// launcher itself and let its own interpreter carry the patch.
+		if _, ok := firstExisting(py); ok {
+			boot := fmt.Sprintf("import sys,runpy;sys.path.insert(0,%q);sys.argv=[%q]+sys.argv[1:];runpy.run_module(%q,run_name=%q)",
+				pd, "freefall", "freefall.cli", "__main__")
+			// brain.cmd appends `serve` itself; the bootstrap must too.
+			execPath, spawnArgs = py, append([]string{"-c", boot, "serve"}, args...)
+		}
 	}
 	pr, err := m.spawn("serve", fmt.Sprintf("serve :%d %s", p.Port, p.Provider), execPath, spawnArgs, m.Env(p))
 	if err == nil {
@@ -229,13 +234,27 @@ func (m *Manager) StartRun(p Profile, text string, mode string, priv string, sec
 			text += "：最后必须点击对话框里的确认/保存按钮，没点就不算完成"
 		}
 	}
-	args := []string{
+	// The two clients do not share a CLI. The Windows binary takes bare
+	// flags; the macOS Swift client takes a subcommand first and spells the
+	// same ideas differently (--target-app, --once, --drive-consent).
+	mac := runtime.GOOS != "windows"
+	args := []string{}
+	if mac {
+		args = append(args, "connect")
+	}
+	args = append(args,
 		"--brain", fmt.Sprintf("ws://127.0.0.1:%d/v1/session", p.Port),
 		"--mode", mode,
 		"--text", text,
+	)
+	if mac {
+		// With no terminal attached nobody can answer the drive prompt, so
+		// consent up front.
+		args = append(args, "--drive-consent")
+	} else {
 		// 0.3.0's client asks for yes before the first frame; with no
 		// terminal attached nobody can answer, so accept up front.
-		"--yes",
+		args = append(args, "--yes")
 	}
 	// NOTE: --yes is passed above; the 0.2.0 binary lacked it and rustc
 	// crashed on this box, which is why the gate was bypassed brain-side
@@ -247,14 +266,22 @@ func (m *Manager) StartRun(p Profile, text string, mode string, priv string, sec
 	if mode != "dry-run" && priv != "" {
 		ensureApp(priv)
 		bringToFront(priv)
-		args = append(args, "--private", priv)
+		if mac {
+			args = append(args, "--target-app", priv)
+		} else {
+			args = append(args, "--private", priv)
+		}
 	}
 	// The client's default 30s is too short for a model round trip plus
 	// execution; give it a real budget, overridable per run.
 	if seconds <= 0 {
 		seconds = 90
 	}
-	args = append(args, "--seconds", fmt.Sprint(seconds))
+	if mac {
+		args = append(args, "--once", fmt.Sprint(seconds))
+	} else {
+		args = append(args, "--seconds", fmt.Sprint(seconds))
+	}
 	pr, err := m.spawn("run", fmt.Sprintf("run[%s] %q", mode, text), m.bins.Client, args, m.Env(p))
 	if err != nil {
 		return nil, err

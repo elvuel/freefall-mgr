@@ -66,7 +66,9 @@ func firstExisting(paths ...string) (string, bool) {
 // FindBin locates both. Install folders are checked first; PATH is the
 // fallback, and a bare name is left behind so exec can resolve it there.
 func FindBin() Binaries {
-	client := "freefall"
+	// The macOS client is the Swift product freefall-client; a bare "freefall"
+	// on PATH is the Python brain entrypoint, not the client.
+	client := "freefall-client"
 	if runtime.GOOS == "windows" {
 		client = "freefall-windows.exe"
 	}
@@ -88,7 +90,7 @@ func FindBin() Binaries {
 		b.Brain = brainLaunchers()[0]
 	}
 	if b.Client == client {
-		if p, err := exec.LookPath("freefall"); err == nil {
+		if p, err := exec.LookPath(client); err == nil {
 			b.Client = p
 		}
 	}
