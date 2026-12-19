@@ -285,7 +285,7 @@
       </h2>
       <div class="actrow" style="margin-top:0">
         <button type="button" onclick="saveProfile()" data-i18n="save">保存档案</button>
-        <button type="button" class="danger" onclick="delProfile()" data-i18n="del">删除档案</button>
+        <button type="button" class="danger" id="delbtn" onclick="delProfile()" data-i18n="del">删除档案</button>
       </div>
       <div id="agentbody" hidden>
       <div class="subhead" data-i18n="identl">身份</div>
@@ -389,7 +389,7 @@ const STR = {
     stt:'STT', sttt:'语音转文字后端；留空用 freefall 默认。', sttph:'留空用默认',
     bu:'Base URL 覆盖', but:'覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。',
     key:'API Key', keyt:'该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。', keyph:'这个 provider 的 key，留空=不设置',
-    save:'保存档案', del:'删除档案', sport:'serve 端口', sportt:'这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。',
+    save:'保存档案', del:'删除档案', delconfirm:'确认删除', sport:'serve 端口', sportt:'这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。',
     startbrain:'启动 brain', stop:'停止', stoprun:'停止运行', queuecancel:'队列已取消', imported:'导入的 provider', close:'关闭',
     slotfull:'空槽 · 启动档案即上墙', slot:'空槽', exited:'退出', curprof:'当前档案', start:'启动', copylog:'复制', clearlog:'清空',
     logrun:'(运行)', logexit:'(退出', notready:'brain 未在 20 秒内就绪，看输出',
@@ -420,7 +420,7 @@ const STR = {
     stt:'STT', sttt:'speech-to-text backend; blank uses the freefall default.', sttph:'blank = default',
     bu:'Base URL override', but:'override this provider api base url (e.g. your own proxy); blank uses the vendor default.',
     key:'API Key', keyt:'this provider api key. kept in memory only, injected as env at spawn; refill after a manager restart.', keyph:'this provider key, blank = unset',
-    save:'Save profile', del:'Delete profile', sport:'serve port', sportt:'this brain serve port; per brain, prefilled from the profile on select.',
+    save:'Save profile', del:'Delete profile', delconfirm:'Confirm delete', sport:'serve port', sportt:'this brain serve port; per brain, prefilled from the profile on select.',
     startbrain:'Start brain', stop:'Stop', stoprun:'Stop run', queuecancel:'queue cancelled', imported:'Imported providers', close:'Close',
     slotfull:'empty slot · start a profile to fill it', slot:'empty slot', exited:'exited', curprof:'current profile', start:'Start', copylog:'Copy', clearlog:'Clear',
     logrun:'(running)', logexit:'(exited', notready:'brain not ready in 20s, see output',
@@ -487,6 +487,7 @@ function render() {
     repoSynced = S.freefallRepo || '';
   }
   syncRepoSave();
+  if (cur !== lastCur) { lastCur = cur; delArmed = false; $('delbtn').textContent = t('del'); }
   $('repostate').textContent = (S.freefallRepo
     ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
     : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
@@ -608,9 +609,18 @@ async function saveProfile() {
   });
 }
 
+let delArmed = false;
+let lastCur = null;
 async function delProfile() {
   if (!cur) return;
-  if (!confirm(t('delconf')(cur))) return;
+  // Two-step: the first click arms, the second confirms; the button says so.
+  if (!delArmed) {
+    delArmed = true;
+    $('delbtn').textContent = t('delconfirm');
+    return;
+  }
+  delArmed = false;
+  $('delbtn').textContent = t('del');
   await act(async () => {
     S = await api('/api/profiles?name=' + encodeURIComponent(cur), 'DELETE');
     cur = null; draft = false;
