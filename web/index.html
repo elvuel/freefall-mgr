@@ -82,14 +82,18 @@
   .muted{color:var(--dim);font-size:12px}
   .mono{font-family:var(--mono)}
 
-  /* 仓库告警条：只在 old-gangster 开着且路径不干净时出现。沿用 panel2 +
-     黄铜左边线，读作设置带而非浮片；里面只有理由和一枚去设置的按钮。 */
+  /* 仓库告警条：路径不干净时出现，钉在 .wrap 顶上，读作一条常驻的故障条。
+     等级靠 err 色的前缀标签和理由文字，不靠圆角盒侧边的竖条（侧边竖条在圆角
+     盒上读作装饰）；里面只有理由、一枚去全局设置的按钮和一枚关闭。 */
   #repoalert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    padding:9px 20px;background:var(--panel2);border-bottom:1px solid var(--line);
-    box-shadow:inset 3px 0 0 var(--brass-dim)}
+    position:sticky;top:0;z-index:10;
+    padding:9px 14px;background:var(--panel);border:1px solid var(--line);
+    border-radius:8px}
   #repoalert[hidden]{display:none}
-  #repoalert .why{flex:1 1 240px;min-width:0;font-size:12px;color:var(--err)}
+  #repoalert .why{flex:1 1 240px;min-width:0;margin:0;font-size:13px;color:var(--err)}
+  #repoalert .lab{font-weight:600;color:var(--err)}
   #repoalert button{flex:0 0 auto}
+  #repoalert .x{flex:0 0 auto;padding:0 7px;font-size:12px;line-height:1.4;background:none;border:0}
 
   /* 全局设置里的仓库一行：输入框吃掉余量，按钮各按内容宽。 */
   .reprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -102,7 +106,12 @@
   .pill[hidden]{display:none}
   .repline{margin:8px 0 0;font-size:12px}
   .repnote{margin:8px 0 0}
-  @media (max-width:560px){ #repoalert{padding:8px 12px} }
+  /* 告警条钉在顶上，所以落点要留出它的高度，否则滚过来时被它压住标题。 */
+  #repopanel{scroll-margin-top:72px}
+  /* 去设置落点后的约 1.6 秒高亮：换底 + 一圈黄铜，和选中的档案同一种签名。
+     无过渡——出现即定论，消失也是。 */
+  #repopanel.landed{background:var(--sel);outline:1px solid var(--brass-dim)}
+  @media (max-width:560px){ #repoalert{padding:8px 12px} #repoalert .x{min-height:32px;padding:0 12px;font-size:14px} }
 
   /* 脑墙：第一屏主体，内边距比别的区块高一档，读作主区。 */
   #wall{padding:16px}
@@ -221,12 +230,13 @@
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
 </header>
-<div id="repoalert" hidden>
-  <span class="why" id="repoalert-why" role="status" aria-live="polite"></span>
-  <button type="button" onclick="goRepo()" data-i18n="repogoto">去设置</button>
-</div>
-
 <div class="wrap">
+  <div id="repoalert" hidden>
+    <p class="why"><span class="lab" data-i18n="reponot">仓库路径不可用：</span><span id="repoalert-why" role="status" aria-live="polite"></span></p>
+    <button type="button" class="primary" onclick="goRepo()" data-i18n="repogoto">去全局设置</button>
+    <button type="button" class="x" onclick="dismissRepoAlert()" aria-label="关闭" data-i18n-al="close">×</button>
+  </div>
+
   <section class="panel" id="wall">
     <h2><span data-i18n="wall">脑墙</span> · <b id="braincount">0</b> <span data-i18n="running">在跑</span></h2>
     <div id="brains"></div>
@@ -389,6 +399,8 @@ let busy = false;      // a mutation is in flight
 let bridgeDown = false;
 let agentFolded = null; // null until the first state lands, then the user's word wins
 let repoSynced = ''; // what we last wrote into #repopath; guards the poll's reset
+let repoAlertOff = ''; // the repoWhy the operator dismissed with ×; a new reason re-opens the row
+let landTimer = 0;   // clears the ~1.6s 去设置 landing highlight on #repopanel
 let lastCur = null; // last profile name synced into #pname
 let logPinned = true; // the log sticks to the bottom until the operator scrolls up
 let qprog = '';      // "line 2/5" while the queue runs; echoed under 连续运行
@@ -430,9 +442,9 @@ const STR = {
     qline:(i,n)=>`第 ${i}/${n} 行`, qtimeout:i=>`第 ${i} 行超时未结束，任务可能还在 brain 里`,
     repoh:'全局设置', repol:'Freefall 仓库路径', repop:'留空 = ~/projects/freefall',
     reptip:'必须是 elvuel/freefall 的 og 分支检出。', repnote:'有效路径 = freefall 的 git 检出且停在 og 分支；留空则回落到 $HOME/projects/freefall。',
-    reposave:'保存', repodefault:'用默认', repdefaulted:'已回到默认 ~/projects/freefall', repoaved:'已保存', repunver:'未校验',
+    reposave:'保存', repodefault:'用默认', repdefaulted:'已回到默认 ~/projects/freefall', repoaved:'已保存', repbad:'路径有问题',
     repcur:'当前：', repok:'og 分支 OK', repnone:'未设置', repwill:'将用 ~/projects/freefall',
-    repflag:'本次由 -freefall-repo 指定', repogoto:'去设置',
+    repflag:'本次由 -freefall-repo 指定', repogoto:'去全局设置', reponot:'仓库路径不可用：',
     profiles:'档案', new:'新建', import:'导入', ogt:'为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
@@ -466,9 +478,9 @@ const STR = {
     qline:(i,n)=>`line ${i}/${n}`, qtimeout:i=>`line ${i} timed out; the task may still be running in the brain`,
     repoh:'Global settings', repol:'Freefall repo path', repop:'blank = ~/projects/freefall',
     reptip:'must be an elvuel/freefall checkout on the og branch.', repnote:'a valid path is a git checkout of freefall on branch og; empty falls back to $HOME/projects/freefall.',
-    reposave:'Save', repodefault:'Use default', repdefaulted:'back to the ~/projects/freefall default', repoaved:'Saved', repunver:'unverified',
+    reposave:'Save', repodefault:'Use default', repdefaulted:'back to the ~/projects/freefall default', repoaved:'Saved', repbad:'repo path broken',
     repcur:'current: ', repok:'og branch OK', repnone:'not set', repwill:'will use ~/projects/freefall',
-    repflag:'set this run by -freefall-repo', repogoto:'Set it',
+    repflag:'set this run by -freefall-repo', repogoto:'Go to global settings', reponot:'Repo path unusable: ',
     profiles:'Profiles', new:'New', import:'Import', ogt:'Why old-gangster exists: the still-hardy old Mac (macOS 13 / x86_64 / Swift 5.8) cannot run the installed app, so its brain is the freefall repo og branch venv; new Macs and Windows are unaffected.', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
@@ -546,10 +558,14 @@ function render() {
   // The header checkbox mirrors the server's selector, including the
   // default-on from old-Mac detection.
   const og = $('og'); og.checked = !!S.oldGangster;
-  // The alert only speaks when old-gangster is on and the path is not clean;
-  // the editor itself lives in 全局设置 and is always there.
-  const alert = $('repoalert'); const bad = !!(S.oldGangster && !S.repoOK);
-  if (alert) { alert.hidden = !bad; if (bad) $('repoalert-why').textContent = S.repoWhy; }
+  // The alert speaks whenever the path is not clean — old-gangster only decides
+  // whether a brain can use it, not whether the path is broken. × silences this
+  // exact reason; a different reason, or a re-saved path, brings it back.
+  const bad = !S.repoOK, why = S.repoWhy || '';
+  if (S.repoOK) repoAlertOff = ''; // a healthy path clears any dismissal
+  const alert = $('repoalert');
+  alert.hidden = !bad || repoAlertOff === why;
+  if (bad) $('repoalert-why').textContent = why;
   // Only overwrite the field when it still holds what we last wrote, so a
   // blurred edit (e.g. blanked to return to the default) is not reverted.
   const rpr = $('repopath');
@@ -561,8 +577,10 @@ function render() {
   // Naming the active profile in the panel, including the auto-selected one at
   // startup; a manual rename is not overwritten because cur did not change.
   if (cur !== lastCur) { lastCur = cur; $('pname').value = cur || ''; }
+  // Path + verdict word only. The server's sentence lives in the alert and in
+  // the pill; repeating it here made the same fault read three ways at once.
   $('repostate').textContent = (S.freefallRepo
-    ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
+    ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : t('repbad'))
     : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
   $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
 
@@ -907,10 +925,17 @@ function repoPill(kind, msg) {
   const p = $('repopill');
   p.className = 'pill ' + kind; p.textContent = msg; p.hidden = !msg;
 }
+// Land on the editor, then say out loud where we landed: the panel takes the
+// selected-profile ground plus a brass ring for ~1.6s, then it is cleared.
 function goRepo() {
-  $('repopanel').scrollIntoView({behavior: 'smooth', block: 'center'});
+  const p = $('repopanel');
+  p.scrollIntoView({behavior: 'smooth', block: 'start'});
   $('repopath').focus();
+  p.classList.add('landed');
+  clearTimeout(landTimer);
+  landTimer = setTimeout(() => p.classList.remove('landed'), 1600);
 }
+function dismissRepoAlert() { repoAlertOff = S ? (S.repoWhy || '') : ''; $('repoalert').hidden = true; }
 // Blanking the field alone was a lie: the next poll wrote the saved path back.
 // Clear the saved value too, so 用默认 means what it says.
 async function useDefaultRepo() {
@@ -919,6 +944,7 @@ async function useDefaultRepo() {
     S = await api('/api/state', 'GET');
     repoSynced = S.freefallRepo || '';
     $('repopath').value = repoSynced;
+    repoAlertOff = ''; // a re-saved path earns a fresh look at the alert
     repoPill('ok', t('repdefaulted'));
   });
   $('repopath').focus();
@@ -929,6 +955,7 @@ async function setRepo() {
     await api('/api/freefall-repo', 'POST', { path: $('repopath').value });
     S = await api('/api/state', 'GET');
     repoSynced = S.freefallRepo || '';
+    repoAlertOff = ''; // a re-saved path earns a fresh look at the alert
     // The verdict is the server's: a path that saved but is not a clean og
     // checkout still reads as an error, with its own reason.
     repoPill(S.repoOK ? 'ok' : 'err', S.repoOK ? t('repoaved') : S.repoWhy);
