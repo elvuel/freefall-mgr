@@ -48,3 +48,18 @@
   判 ship it（`confirmYes` 仅两个调用点，无人依赖返回值）；验收判 ACCEPT 并揪出
   D10 三条死断言，已修。遗留未修：`refresh` 的 catch 把「服务挂了」和「前端自己报错」
   混为一谈，超时也只显示「连不上管理程序」。
+
+## F-4 主动刷新 APP 列表
+
+- **目的**：候选是加载时的快照，新开的 app 不会出现；给一个手动重读的入口，
+  不让 operator 靠重载整页或盲猜。
+- **方法**：绑定 app 那行加 `#apprefresh` 按钮（`.launchrow` 的行级兄弟，
+  `flex:0 0 auto`，带 `.tip`）；`loadApps(manual)` 加 in-flight flag `appsBusy`、
+  失败时 toast（网络失败映射到 `t('unreachable')`）、加载失败也说话；成功不 toast
+  （toast 是错误面）；空候选 toast 带下一步；`render()` 的 disabled 表加
+  `apprefresh`；中英 i18n `appr`/`apprt`/`aprempty`/`apprload`。
+- **结果与结论**：gate 绿，API 16/16、UI 29/29。四专家会诊：UI Designer 指出按钮
+  原在 `.lgrow` 的 column flex 里被 stretch 成 150px 全宽并把标签顶高约 38px，已挪出；
+  Frontend Developer 指出 `:1002` 未 guard 会整页死、网络失败漏英文、disable 丢焦点，
+  已修；PM 判成功 toast 用 clay 是失败色、缺 `.tip`、空候选缺下一步，已修。
+  遗留：候选快照的「年龄」没有可见信号，PM 建议另开功能点。

@@ -156,6 +156,9 @@
   .launchrow .lgrow:nth-child(1){flex:1 1 320px}
   .launchrow .lgrow:nth-child(2){flex:0 0 120px}
   .launchrow .lgrow:nth-child(3){flex:0 0 150px}
+  /* The refresh button is a row sibling, not a column child: inside .lgrow it
+     stretched to the column width and pushed the label row out of alignment. */
+  .launchrow #apprefresh{flex:0 0 auto}
   .launchrow .lgrow:nth-child(4),.launchrow .lgrow:nth-child(5){flex:0 0 76px}
   .launchrow .lgrow:nth-child(6){flex:0 0 130px}
   .launchrow #runbtn{flex:0 0 auto;margin-left:auto}
@@ -277,6 +280,8 @@
       <input id="priv" list="applist" data-i18n-ph="privph" data-i18n-t="privt" placeholder="绑定 app，如 notepad"
         title="background 只作用于一个绑定的 app；留空则每条操作都被拒">
       <datalist id="applist"></datalist></div>
+      <button type="button" id="apprefresh" data-i18n="appr" data-i18n-t="apprt"
+        title="重新读取当前有窗口的进程">刷新候选<span class="tip" data-i18n-tip="apprt" data-tip="候选是加载时的快照；新开的 app 要点这里重读有窗口的进程">?</span></button>
       <div class="lgrow"><label for="mt"><span data-i18n="mtl">轮数</span><span class="tip" data-i18n-tip="mtt" data-tip="这条任务的最大轮数；留空默认 100">?</span></label>
       <input id="mt" type="number" min="1" data-i18n-ph="mtp" data-i18n-t="mtt" placeholder="轮数"
         title="这条任务的最大轮数；留空默认 100"></div>
@@ -445,6 +450,8 @@ const STR = {
     taskph:'例如：打开记事本，写入 hello，保存到桌面',
     modet:'dry-run 只规划不操作；background 绑单 app、不支持修饰键快捷键；guide 只展示不输入；drive 全窗口可发修饰键。',
     privph:'绑定 app，如 notepad', privt:'background 只作用于一个绑定的 app；留空则每条操作都被拒',
+    appr:'刷新候选', apprt:'候选是加载时的快照；新开的 app 要点这里重读有窗口的进程',
+    aprempty:'一个候选都没有 — 先打开那个 app', apprload:'候选列表没读到 — 管理程序可能没起',
     mtp:'轮数', mtt:'这条任务的最大轮数；留空默认 100', secp:'秒', sect:'客户端等任务结束的预算秒数；留空默认 90。超时只会打印 timed out，任务其实还在 brain 里', braint:'这条任务交给哪个 brain；空=当前档案',
     run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain',
     launchnote:'模式选 background 必须填绑定 app，且该 app 要在运行前已经开着；dry-run 只规划不操作。',
@@ -482,6 +489,8 @@ const STR = {
     taskph:'e.g. open notepad, type hello, save to desktop',
     modet:'dry-run plans only; background binds one app and refuses modifier shortcuts; guide shows without typing; drive shares all windows and allows modifiers.',
     privph:'bind an app, e.g. notepad', privt:'background acts on one bound app; blank denies every action',
+    appr:'Reload candidates', apprt:'the list is a snapshot from load; press here to re-read the processes that own a window',
+    aprempty:'no candidates at all — open the app first', apprload:'could not read the candidate list — the manager may be down',
     mtp:'turns', mtt:'max turns for this task; blank defaults to 100', secp:'secs', sect:'client budget in seconds waiting for the task; blank defaults to 90. a timeout only prints timed out; the task keeps running in the brain', braint:'which brain takes this task; blank = current profile',
     run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain',
     launchnote:'background needs a bound app that is already open; dry-run only plans.',
@@ -631,6 +640,9 @@ function render() {
   $('repodefault').disabled = busy;
   $('importbtn').disabled = busy;
   $('stoprunbtn').disabled = busy;
+  // The picker refresh is its own in-flight guard; render() must not reopen it
+  // mid-fetch or the 2s poll would re-enable it under a pending request.
+  $('apprefresh').disabled = busy || appsBusy;
   $('clearlog').disabled = busy;
   syncRunGate();
   const lastrun = (S.runs || [])[(S.runs || []).length - 1];
@@ -979,13 +991,34 @@ async function clearLog() { await act(async () => { await api('/api/log/clear', 
 function closeImports() { $('importwrap').hidden = true; }
 function closeDisclaim() { localStorage.setItem('disclaim', '1'); $('disclaim').hidden = true; }
 if (localStorage.getItem('disclaim')) $('disclaim').hidden = true;
-// Bind picker: offer the processes that own a window instead of a guess.
-async function loadApps() {
+// Bind picker: offer the processes that own a window instead of a guess. The
+// list is a snapshot from load, so the button re-reads it on demand.
+let appsBusy = false;
+async function loadApps(manual) {
+  if (appsBusy) return;
+  appsBusy = true;
+  const b = $('apprefresh');
+  const hadFocus = b && document.activeElement === b;
+  if (b) b.disabled = true;
   try {
     const s = await api('/api/apps', 'GET');
-    $('applist').innerHTML = (s.apps || []).map(n => `<option value="${esc(n)}">`).join('');
-  } catch (e) { /* picker degrades to free text */ }
+    const apps = s.apps || [];
+    $('applist').innerHTML = apps.map(n => `<option value="${esc(n)}">`).join('');
+    // The toast is the error surface, so a success count stays out of it; only
+    // the empty case speaks, and it carries the next step.
+    if (manual && !apps.length) toast(t('aprempty'));
+  } catch (e) {
+    // A network failure is a raw English TypeError; the page already has a word
+    // for an unreachable manager. Load-time failures speak too — a silent empty
+    // datalist is exactly how F-2's stale-binary defect read.
+    toast(e && e.name === 'TypeError' ? t('unreachable') : (e && e.message) || t('apprload'));
+  } finally {
+    appsBusy = false;
+    if (b) { b.disabled = false; if (hadFocus) b.focus(); }
+  }
 }
+const arb = $('apprefresh');
+if (arb) arb.addEventListener('click', () => loadApps(true));
 loadApps();
 // Focus the destructive button: the dialog is modal, so keyboard and screen
 // reader users land on it instead of on the page behind.
