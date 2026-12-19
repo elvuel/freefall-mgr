@@ -371,6 +371,7 @@ let busy = false;      // a mutation is in flight
 let bridgeDown = false;
 let agentFolded = null; // null until the first state lands, then the user's word wins
 let repoSynced = ''; // what we last wrote into #repopath; guards the poll's reset
+let lastCur = null; // last profile name synced into #pname
 
 const $ = id => document.getElementById(id);
 const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.display = m ? 'block' : 'none'; };
@@ -499,6 +500,9 @@ function render() {
     repoSynced = S.freefallRepo || '';
   }
   syncRepoSave();
+  // Naming the active profile in the panel, including the auto-selected one at
+  // startup; a manual rename is not overwritten because cur did not change.
+  if (cur !== lastCur) { lastCur = cur; $('pname').value = cur || ''; }
   $('repostate').textContent = (S.freefallRepo
     ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
     : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
