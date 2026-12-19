@@ -358,6 +358,7 @@ let draft = false;     // true while composing a brand-new profile
 let busy = false;      // a mutation is in flight
 let bridgeDown = false;
 let agentFolded = null; // null until the first state lands, then the user's word wins
+let repoSynced = ''; // what we last wrote into #repopath; guards the poll's reset
 
 const $ = id => document.getElementById(id);
 const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.display = m ? 'block' : 'none'; };
@@ -478,7 +479,13 @@ function render() {
   // the editor itself lives in 全局设置 and is always there.
   const alert = $('repoalert'); const bad = !!(S.oldGangster && !S.repoOK);
   if (alert) { alert.hidden = !bad; if (bad) $('repoalert-why').textContent = S.repoWhy; }
-  const rpr = $('repopath'); if (rpr && document.activeElement !== rpr) rpr.value = S.freefallRepo || '';
+  // Only overwrite the field when it still holds what we last wrote, so a
+  // blurred edit (e.g. blanked to return to the default) is not reverted.
+  const rpr = $('repopath');
+  if (rpr && document.activeElement !== rpr && rpr.value === repoSynced) {
+    rpr.value = S.freefallRepo || '';
+    repoSynced = S.freefallRepo || '';
+  }
   syncRepoSave();
   $('repostate').textContent = (S.freefallRepo
     ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
@@ -761,12 +768,13 @@ function goRepo() {
   $('repopanel').scrollIntoView({behavior: 'smooth', block: 'center'});
   $('repopath').focus();
 }
-function useDefaultRepo() { $('repopath').value = ''; repoPill(''); syncRepoSave(); $('repopath').focus(); }
+function useDefaultRepo() { $('repopath').value = ''; repoSynced = ''; repoPill(''); syncRepoSave(); $('repopath').focus(); }
 async function setRepo() {
   repoPill('');
   await act(async () => {
     await api('/api/freefall-repo', 'POST', { path: $('repopath').value });
     S = await api('/api/state', 'GET');
+    repoSynced = S.freefallRepo || '';
     // The verdict is the server's: a path that saved but is not a clean og
     // checkout still reads as an error, with its own reason.
     repoPill(S.repoOK ? 'ok' : 'err', S.repoOK ? t('repoaved') : S.repoWhy);
