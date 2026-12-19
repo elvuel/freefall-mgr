@@ -49,7 +49,13 @@ func main() {
 	// The flag forces it on; otherwise the environment decides: an old Mac
 	// defaults to the compat stack until the checkbox says otherwise.
 	m.SetOldGangster(*oldGangster || detectOldGangster())
-	m.freefallRepo = *repo
+	if *repo != "" {
+		m.SetFreefallRepo(*repo)
+	} else {
+		m.mu.Lock()
+		m.freefallRepo = m.Store.FreefallRepo
+		m.mu.Unlock()
+	}
 	// Whatever path main exits by, the brains and runs it started go with it.
 	shutdown := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -74,6 +80,7 @@ func main() {
 	mux.HandleFunc("POST /api/log/clear", m.handleLogClear)
 	mux.HandleFunc("POST /api/run/stop", m.handleRunStop)
 	mux.HandleFunc("POST /api/old-gangster", m.handleOldGangster)
+	mux.HandleFunc("POST /api/freefall-repo", m.handleFreefallRepo)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 

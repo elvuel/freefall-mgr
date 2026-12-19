@@ -51,3 +51,42 @@ func (m *Manager) OldGangster() bool {
 	defer m.mu.Unlock()
 	return m.oldGangster
 }
+
+// FreefallRepo reports the global old-gangster checkout path.
+func (m *Manager) FreefallRepo() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.freefallRepo
+}
+
+// SetFreefallRepo sets the global checkout path and persists it.
+func (m *Manager) SetFreefallRepo(path string) {
+	m.mu.Lock()
+	m.freefallRepo = path
+	m.Store.FreefallRepo = path
+	m.mu.Unlock()
+	_ = m.save()
+}
+
+// repoCheck reports whether path holds an elvuel/freefall checkout on og.
+func repoCheck(path string) (bool, string) {
+	if path == "" {
+		return false, "未设置 freefall 检出路径"
+	}
+	if _, err := os.Stat(filepath.Join(path, ".git")); err != nil {
+		return false, path + " 不是 git 仓库"
+	}
+	// Any remote of a freefall repo counts (origin may be the upstream fork
+	// source, not elvuel's); the og branch and the package are the real test.
+	url, err := exec.Command("git", "-C", path, "remote", "-v").Output()
+	if err != nil || !strings.Contains(string(url), "freefall") {
+		return false, path + " 不是 freefall 仓库"
+	}
+	if _, err := os.Stat(filepath.Join(path, "src", "freefall")); err != nil {
+		return false, path + " 不含 src/freefall"
+	}
+	if err := exec.Command("git", "-C", path, "rev-parse", "--verify", "og").Run(); err != nil {
+		return false, path + " 没有 og 分支"
+	}
+	return true, ""
+}

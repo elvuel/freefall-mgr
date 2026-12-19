@@ -21,6 +21,11 @@ type apiState struct {
 	Runs      []procView           `json:"runs"`
 	// OldGangster is the old-Mac compat selector the UI checkbox mirrors.
 	OldGangster bool `json:"oldGangster"`
+	// FreefallRepo is the global old-gangster checkout path; RepoOK/RepoWhy say
+	// whether it actually holds an elvuel/freefall og checkout.
+	FreefallRepo string `json:"freefallRepo"`
+	RepoOK       bool   `json:"repoOK"`
+	RepoWhy      string `json:"repoWhy,omitempty"`
 }
 
 type procView struct {
@@ -60,9 +65,12 @@ func (m *Manager) state() apiState {
 	for name, pr := range m.Brains() {
 		brains[name] = *view(pr)
 	}
+	repo := m.FreefallRepo()
+	ok, why := repoCheck(repo)
 	return apiState{
 		Bin: m.bins, StorePath: m.path, Profiles: profs, Active: act.Name,
 		Keys: keys, Brains: brains, Runs: runs, OldGangster: m.OldGangster(),
+		FreefallRepo: repo, RepoOK: ok, RepoWhy: why,
 	}
 }
 
@@ -80,6 +88,23 @@ func (m *Manager) handleOldGangster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.SetOldGangster(body.On)
+	writeJSON(w, m.state())
+}
+
+// handleFreefallRepo sets the global old-gangster checkout path.
+func (m *Manager) handleFreefallRepo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		fail(w, 405, "用 POST")
+		return
+	}
+	var body struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		fail(w, 400, "JSON 解析失败: "+err.Error())
+		return
+	}
+	m.SetFreefallRepo(strings.TrimSpace(body.Path))
 	writeJSON(w, m.state())
 }
 

@@ -133,6 +133,11 @@
   <span class="tag" id="bin"></span>
   <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
 </header>
+<div id="ogbar" hidden style="display:flex;gap:6px;align-items:center;padding:4px 8px">
+  <input id="ogrepo" style="flex:1" placeholder="freefall 检出路径（elvuel/freefall 的 og 分支）">
+  <button type="button" onclick="setRepo()">保存</button>
+  <span id="ogrepo-why" class="muted"></span>
+</div>
 
 <div class="wrap">
   <section class="panel">
@@ -354,6 +359,9 @@ function render() {
   // The header checkbox mirrors the server's selector, including the
   // default-on from old-Mac detection.
   const og = $('og'); if (og) og.checked = !!S.oldGangster;
+  const ogbar = $('ogbar'); if (ogbar) ogbar.hidden = !S.oldGangster;
+  const ogr = $('ogrepo'); if (ogr && document.activeElement !== ogr) ogr.value = S.freefallRepo || '';
+  const ogwhy = $('ogrepo-why'); if (ogwhy) ogwhy.textContent = (S.oldGangster && !S.repoOK) ? (S.repoWhy || '仓库缺失') : '';
   if (!S) return;
   $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
 
@@ -611,6 +619,7 @@ function copyLog() {
   navigator.clipboard.writeText($('log').textContent).then(() => toast(''), () => toast('copy failed'));
 }
 async function setOldGangster(on) { await act(async () => { await api('/api/old-gangster', 'POST', { on }); S = await api('/api/state', 'GET'); }); }
+async function setRepo() { await act(async () => { await api('/api/freefall-repo', 'POST', { path: $('ogrepo').value }); S = await api('/api/state', 'GET'); }); }
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }

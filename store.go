@@ -65,6 +65,9 @@ type Store struct {
 	Active   string                         `json:"active"`
 	Profiles []Profile                      `json:"profiles"`
 	Keys     map[string]map[string]string   `json:"keys,omitempty"` // profile -> vendor -> value
+	// FreefallRepo is the global old-gangster checkout path; empty means the
+	// launcher's $HOME/projects/freefall default.
+	FreefallRepo string `json:"freefallRepo,omitempty"`
 }
 
 type Manager struct {
