@@ -283,6 +283,10 @@
       <h2 class="h2act"><span data-i18n="agent">Agent 配置</span><span class="sp"></span>
         <button type="button" id="agentfold" onclick="toggleAgent()">收起</button>
       </h2>
+      <div class="actrow" style="margin-top:0">
+        <button type="button" onclick="saveProfile()" data-i18n="save">保存档案</button>
+        <button type="button" class="danger" onclick="delProfile()" data-i18n="del">删除档案</button>
+      </div>
       <div id="agentbody" hidden>
       <div class="subhead" data-i18n="identl">身份</div>
       <label for="pname" data-i18n="pl">档案名</label>
@@ -310,10 +314,6 @@
       <label for="pkey"><span data-i18n="key">API Key</span><span class="tip" data-i18n-tip="keyt" data-tip="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">?</span></label>
       <input id="pkey" type="password" autocomplete="off" data-i18n-ph="keyph" placeholder="这个 provider 的 key，留空=不设置"
         data-i18n-t="keyt" title="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">
-      <div class="actrow">
-        <button type="button" onclick="saveProfile()" data-i18n="save">保存档案</button>
-        <button type="button" class="danger" onclick="delProfile()" data-i18n="del">删除档案</button>
-      </div>
       </div>
     </section>
   </div>
