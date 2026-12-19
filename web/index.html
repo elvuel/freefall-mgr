@@ -28,6 +28,11 @@
           border-top:1px solid var(--line);text-align:center}
   .notice[hidden]{display:none}
   .notice .x{flex:0 0 auto;padding:0 7px;font-size:12px;line-height:1.4;background:none;border:0}
+  /* 顶部免责声明：高亮条，可关闭，关闭记在 localStorage。 */
+  #disclaim{display:flex;align-items:center;gap:10px;padding:8px 20px;
+    background:var(--brass);color:#16151a;font-size:12px;font-weight:600}
+  #disclaim[hidden]{display:none}
+  #disclaim .x{flex:0 0 auto;background:none;border:0;color:inherit;font-size:14px;line-height:1;cursor:pointer}
   header{display:flex;align-items:center;gap:12px;padding:12px 20px;flex-wrap:wrap;
          border-bottom:1px solid var(--line);background:var(--panel)}
   header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.02em}
@@ -202,6 +207,7 @@
      二进制路径这行让位——它还在 DOM 里，只是不占屏。 */
   @media (max-width:560px){
     #agentfold{min-height:32px}
+    #disclaim .x{min-height:32px}
     header .grow{flex-basis:100%}
     .launchrow .lgrow{flex:1 1 140px}
     .launchrow .lgrow:nth-child(1){flex:1 1 100%}
@@ -221,6 +227,10 @@
 </style>
 </head>
 <body>
+<div id="disclaim" role="note">
+  <span data-i18n="disctext">本仓库为 freefall 早期版本体验版，内容仅供参考，可能包含错误或不完整之处。使用者需自行判断其准确性与适用性，作者不承担由此产生的任何责任。</span>
+  <button type="button" class="x" onclick="closeDisclaim()" aria-label="关闭" data-i18n-al="close">×</button>
+</div>
 <header>
   <h1>Freefall <b data-i18n="brand">机舱</b></h1>
   <span class="dot" id="dot"></span>
@@ -445,6 +455,7 @@ const STR = {
     reposave:'保存', repodefault:'用默认', repdefaulted:'已回到默认 ~/projects/freefall', repoaved:'已保存', repbad:'路径有问题',
     repcur:'当前：', repok:'og 分支 OK', repnone:'未设置', repwill:'将用 ~/projects/freefall',
     repflag:'本次由 -freefall-repo 指定', repogoto:'去全局设置', reponot:'仓库路径不可用：',
+    disctext:'本仓库为 freefall 早期版本体验版，内容仅供参考，可能包含错误或不完整之处。使用者需自行判断其准确性与适用性，作者不承担由此产生的任何责任。',
     profiles:'档案', new:'新建', import:'导入', ogt:'为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
@@ -481,6 +492,7 @@ const STR = {
     reposave:'Save', repodefault:'Use default', repdefaulted:'back to the ~/projects/freefall default', repoaved:'Saved', repbad:'repo path broken',
     repcur:'current: ', repok:'og branch OK', repnone:'not set', repwill:'will use ~/projects/freefall',
     repflag:'set this run by -freefall-repo', repogoto:'Go to global settings', reponot:'Repo path unusable: ',
+    disctext:'This repo is an early freefall preview: for reference only, possibly wrong or incomplete. Judge accuracy and fitness yourself; the author accepts no responsibility.',
     profiles:'Profiles', new:'New', import:'Import', ogt:'Why old-gangster exists: the still-hardy old Mac (macOS 13 / x86_64 / Swift 5.8) cannot run the installed app, so its brain is the freefall repo og branch venv; new Macs and Windows are unaffected.', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
@@ -964,6 +976,8 @@ async function setRepo() {
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }
+function closeDisclaim() { localStorage.setItem('disclaim', '1'); $('disclaim').hidden = true; }
+if (localStorage.getItem('disclaim')) $('disclaim').hidden = true;
 // Focus the destructive button: the dialog is modal, so keyboard and screen
 // reader users land on it instead of on the page behind.
 function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; $('confirmyes').focus(); }
