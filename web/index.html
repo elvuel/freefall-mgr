@@ -200,7 +200,7 @@
   <span class="dot" id="dot"></span>
   <span class="muted" id="status" role="status" aria-live="polite" data-i18n="notstarted">未启动</span>
   <span class="grow"></span>
-  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
+  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster<span class="tip" data-i18n-tip="ogt" data-tip="为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。">?</span></label>
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
 </header>
@@ -394,7 +394,7 @@ const STR = {
     reposave:'保存', repodefault:'用默认', repoaved:'已保存', repunver:'未校验',
     repcur:'当前：', repok:'og 分支 OK', repnone:'未设置', repwill:'将用 ~/projects/freefall',
     repflag:'本次由 -freefall-repo 指定', repogoto:'去设置',
-    profiles:'档案', new:'新建', import:'导入', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
+    profiles:'档案', new:'新建', import:'导入', ogt:'为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
     vend:'预设 vendor', vendt:'只改写 provider 串冒号前的 vendor 半段、保留模型半段；选「手填」则不动。用来快速换实现而不必重打模型名。', custom:'手填',
@@ -425,7 +425,7 @@ const STR = {
     reposave:'Save', repodefault:'Use default', repoaved:'Saved', repunver:'unverified',
     repcur:'current: ', repok:'og branch OK', repnone:'not set', repwill:'will use ~/projects/freefall',
     repflag:'set this run by -freefall-repo', repogoto:'Set it',
-    profiles:'Profiles', new:'New', import:'Import', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
+    profiles:'Profiles', new:'New', import:'Import', ogt:'Why old-gangster exists: the still-hardy old Mac (macOS 13 / x86_64 / Swift 5.8) cannot run the installed app, so its brain is the freefall repo og branch venv; new Macs and Windows are unaffected.', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
     vend:'Vendor preset', vendt:'rewrites only the vendor half of the provider string, keeps the model half; 手填/custom leaves it alone.', custom:'custom',
