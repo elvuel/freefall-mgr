@@ -57,6 +57,10 @@ Every experiment gets a unique number and a branch `F-<number>-<slug>`, and a en
 `docs/EXPERIMENTS.md` with four fixed sections: 编号 / 目的 / 方法 / 结果与结论. Failed
 experiments get a conclusion too, so they are not redone.
 
+**The record is part of the change, not a follow-up.** Adding or adjusting a feature
+point updates its EXPERIMENTS entry in the same commit; a promotion updates the 结果与
+结论 line in the same commit as the public push. An entry that lags the code is a defect.
+
 ## Syncing private to public
 
 Promotion is human-invoked and then automatic. The human chooses the feature point;
