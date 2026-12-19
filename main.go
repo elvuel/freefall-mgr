@@ -51,6 +51,9 @@ func main() {
 	m.SetOldGangster(*oldGangster || detectOldGangster())
 	if *repo != "" {
 		m.SetFreefallRepo(*repo)
+		m.mu.Lock()
+		m.repoFromFlag = true
+		m.mu.Unlock()
 	} else {
 		m.mu.Lock()
 		m.freefallRepo = m.Store.FreefallRepo

@@ -26,6 +26,8 @@ type apiState struct {
 	FreefallRepo string `json:"freefallRepo"`
 	RepoOK       bool   `json:"repoOK"`
 	RepoWhy      string `json:"repoWhy,omitempty"`
+	// RepoFromFlag says the path came from -freefall-repo at launch.
+	RepoFromFlag bool `json:"repoFromFlag"`
 }
 
 type procView struct {
@@ -67,10 +69,13 @@ func (m *Manager) state() apiState {
 	}
 	repo := m.FreefallRepo()
 	ok, why := repoCheck(repo)
+	m.mu.Lock()
+	fromFlag := m.repoFromFlag
+	m.mu.Unlock()
 	return apiState{
 		Bin: m.bins, StorePath: m.path, Profiles: profs, Active: act.Name,
 		Keys: keys, Brains: brains, Runs: runs, OldGangster: m.OldGangster(),
-		FreefallRepo: repo, RepoOK: ok, RepoWhy: why,
+		FreefallRepo: repo, RepoOK: ok, RepoWhy: why, RepoFromFlag: fromFlag,
 	}
 }
 

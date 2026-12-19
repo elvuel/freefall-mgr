@@ -91,6 +91,9 @@ type Manager struct {
 	// freefallRepo is where the old-gangster brain's venv lives; empty falls
 	// back to $HOME/projects/freefall inside the launcher.
 	freefallRepo string
+	// repoFromFlag says the path above came from -freefall-repo at launch, so
+	// the UI can say so instead of implying the user set it.
+	repoFromFlag bool
 }
 
 func defaultStorePath() (string, error) {

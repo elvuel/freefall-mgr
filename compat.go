@@ -64,6 +64,7 @@ func (m *Manager) SetFreefallRepo(path string) {
 	m.mu.Lock()
 	m.freefallRepo = path
 	m.Store.FreefallRepo = path
+	m.repoFromFlag = false // a UI save overrides the launch flag
 	m.mu.Unlock()
 	_ = m.save()
 }

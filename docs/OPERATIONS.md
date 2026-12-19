@@ -133,6 +133,8 @@ With a bound app (private) the client captures only that app's windows.
 - The path is a **global** setting (`Store.FreefallRepo`, `POST /api/freefall-repo`); the
   header shows an input for it while old-gangster is on, plus a why-banner when the path
   does not hold a freefall `og` checkout (`.git` + a freefall remote + `og` + `src/freefall`).
+  State also carries `repoFromFlag`, true only while the current value came from
+  `-freefall-repo`; a UI save clears it.
 - Capture: on macOS 13 the SCK enumeration hangs, so it falls back to mss (brain) and
   CoreGraphics (client).
 - TCC: Screen Recording + Accessibility go to the **host app**; they are per-cdhash, so

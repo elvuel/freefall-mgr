@@ -52,6 +52,8 @@
   .subhead:first-child{margin-top:0}
   /* 按钮行：不再借 .row 的 flex:1，按钮各按内容宽。 */
   .actrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .actrow.rep{margin-top:0}
+  #repopill{margin-top:12px}
   .actrow>*{flex:0 0 auto}
   .actrow.right{justify-content:flex-end}
   button{background:var(--panel2);color:var(--text);border:1px solid var(--line2);
@@ -78,24 +80,27 @@
   .muted{color:var(--dim);font-size:12px}
   .mono{font-family:var(--mono)}
 
-  /* 全局设置条：old-gangster 下的 freefall 检出路径。贴在 header 下，
-     用 panel2 抬升一层 + 黄铜左边线，读作设置带而非浮片。 */
-  #ogbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  /* 仓库告警条：只在 old-gangster 开着且路径不干净时出现。沿用 panel2 +
+     黄铜左边线，读作设置带而非浮片；里面只有理由和一枚去设置的按钮。 */
+  #repoalert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
     padding:9px 20px;background:var(--panel2);border-bottom:1px solid var(--line);
     box-shadow:inset 3px 0 0 var(--brass-dim)}
-  #ogbar[hidden]{display:none}
-  #ogbar .oglab{flex:0 0 auto;margin:0;font-size:11px;font-weight:600;color:var(--dim);
-    text-transform:uppercase;letter-spacing:.12em}
-  #ogbar .ogfield{flex:1 1 240px;min-width:0}
-  #ogbar button{flex:0 0 auto}
-  /* 空的时候不占位，有内容才是一枚提示药丸 */
-  #ogrepo-why{flex:0 1 auto;font-size:12px;color:var(--err);
-    border:1px solid var(--err);border-radius:20px;padding:1px 9px;background:none}
-  #ogrepo-why:empty{display:none}
-  @media (max-width:560px){
-    #ogbar{padding:8px 12px}
-    #ogbar .oglab{flex:1 1 100%}
-  }
+  #repoalert[hidden]{display:none}
+  #repoalert .why{flex:1 1 240px;min-width:0;font-size:12px;color:var(--err)}
+  #repoalert button{flex:0 0 auto}
+
+  /* 全局设置里的仓库一行：输入框吃掉余量，按钮各按内容宽。 */
+  .reprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .reprow input{flex:1 1 240px;min-width:0}
+  .reprow button{flex:0 0 auto}
+  /* 药丸：一枚结论，绿=已存好，红=服务器给的理由。无过渡，出现即定论。 */
+  .pill{display:inline-block;font-size:12px;border:1px solid;border-radius:20px;padding:1px 9px;background:none}
+  .pill.ok{color:var(--ok);border-color:var(--ok)}
+  .pill.err{color:var(--err);border-color:var(--err)}
+  .pill[hidden]{display:none}
+  .repline{margin:8px 0 0;font-size:12px}
+  .repnote{margin:8px 0 0}
+  @media (max-width:560px){ #repoalert{padding:8px 12px} }
 
   /* 脑墙：第一屏主体，内边距比别的区块高一档，读作主区。 */
   #wall{padding:16px}
@@ -196,11 +201,9 @@
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
 </header>
-<div id="ogbar" hidden>
-  <label class="oglab" for="ogrepo" data-i18n="ogrepol">freefall 检出</label>
-  <input id="ogrepo" class="ogfield" data-i18n-ph="ogrepop" placeholder="freefall 检出路径（elvuel/freefall 的 og 分支）">
-  <button type="button" onclick="setRepo()" data-i18n="ogsavel">保存</button>
-  <span id="ogrepo-why" role="status" aria-live="polite"></span>
+<div id="repoalert" hidden>
+  <span class="why" id="repoalert-why" role="status" aria-live="polite"></span>
+  <button type="button" onclick="goRepo()" data-i18n="repogoto">去设置</button>
 </div>
 
 <div class="wrap">
@@ -315,6 +318,19 @@
     </section>
   </div>
 
+  <section class="panel" id="repopanel">
+    <h2 data-i18n="repoh">全局设置</h2>
+    <label for="repopath"><span data-i18n="repol">Freefall 仓库路径</span><span class="tip" data-i18n-tip="reptip" data-tip="必须是 elvuel/freefall 的 og 分支检出。">?</span></label>
+    <div class="reprow">
+      <input id="repopath" autocomplete="off" data-i18n-ph="repop" placeholder="留空 = ~/projects/freefall">
+      <button type="button" onclick="useDefaultRepo()" data-i18n="repodefault">用默认</button>
+      <button type="button" id="reposave" onclick="setRepo()" data-i18n="reposave">保存</button>
+    </div>
+    <p class="repline mono" id="repostate"></p>
+    <p class="muted repnote" data-i18n="repnote">有效路径 = freefall 的 git 检出且停在 og 分支；留空则回落到 $HOME/projects/freefall。</p>
+    <div class="actrow rep"><span class="pill" id="repopill" role="status" aria-live="polite" hidden></span></div>
+  </section>
+
   <div id="importwrap" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-label="导入的 provider" data-i18n-al="imported">
       <header>
@@ -359,7 +375,11 @@ const STR = {
     mtp:'轮数', mtt:'这条任务的最大轮数；留空默认 100', secp:'秒', sect:'客户端等任务结束的预算秒数；留空默认 90。超时只会打印 timed out，任务其实还在 brain 里', braint:'这条任务交给哪个 brain；空=当前档案',
     run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain', launchnote:'不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。',
     queuel:'连续运行队列（一行一个任务，依次跑）', queuebtn:'连续运行',
-    ogrepol:'freefall 检出', ogrepop:'freefall 检出路径（elvuel/freefall 的 og 分支）', ogsavel:'保存',
+    repoh:'全局设置', repol:'Freefall 仓库路径', repop:'留空 = ~/projects/freefall',
+    reptip:'必须是 elvuel/freefall 的 og 分支检出。', repnote:'有效路径 = freefall 的 git 检出且停在 og 分支；留空则回落到 $HOME/projects/freefall。',
+    reposave:'保存', repodefault:'用默认', repoaved:'已保存', repunver:'未校验',
+    repcur:'当前：', repok:'og 分支 OK', repnone:'未设置', repwill:'将用 ~/projects/freefall',
+    repflag:'本次由 -freefall-repo 指定', repogoto:'去设置',
     profiles:'档案', new:'新建', import:'导入', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
@@ -386,7 +406,11 @@ const STR = {
     mtp:'turns', mtt:'max turns for this task; blank defaults to 100', secp:'secs', sect:'client budget in seconds waiting for the task; blank defaults to 90. a timeout only prints timed out; the task keeps running in the brain', braint:'which brain takes this task; blank = current profile',
     run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain', launchnote:'without background it is a dry-run; with it, bind an app that is already open.',
     queuel:'Run queue (one task per line, run in order)', queuebtn:'Run queue',
-    ogrepol:'freefall checkout', ogrepop:'path to the freefall checkout (elvuel/freefall, og branch)', ogsavel:'Save',
+    repoh:'Global settings', repol:'Freefall repo path', repop:'blank = ~/projects/freefall',
+    reptip:'must be an elvuel/freefall checkout on the og branch.', repnote:'a valid path is a git checkout of freefall on branch og; empty falls back to $HOME/projects/freefall.',
+    reposave:'Save', repodefault:'Use default', repoaved:'Saved', repunver:'unverified',
+    repcur:'current: ', repok:'og branch OK', repnone:'not set', repwill:'will use ~/projects/freefall',
+    repflag:'set this run by -freefall-repo', repogoto:'Set it',
     profiles:'Profiles', new:'New', import:'Import', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
@@ -450,9 +474,15 @@ function render() {
   // The header checkbox mirrors the server's selector, including the
   // default-on from old-Mac detection.
   const og = $('og'); if (og) og.checked = !!S.oldGangster;
-  const ogbar = $('ogbar'); if (ogbar) ogbar.hidden = !S.oldGangster;
-  const ogr = $('ogrepo'); if (ogr && document.activeElement !== ogr) ogr.value = S.freefallRepo || '';
-  const ogwhy = $('ogrepo-why'); if (ogwhy) ogwhy.textContent = (S.oldGangster && !S.repoOK) ? (S.repoWhy || '仓库缺失') : '';
+  // The alert only speaks when old-gangster is on and the path is not clean;
+  // the editor itself lives in 全局设置 and is always there.
+  const alert = $('repoalert'); const bad = !!(S.oldGangster && !S.repoOK);
+  if (alert) { alert.hidden = !bad; if (bad) $('repoalert-why').textContent = S.repoWhy; }
+  const rpr = $('repopath'); if (rpr && document.activeElement !== rpr) rpr.value = S.freefallRepo || '';
+  syncRepoSave();
+  $('repostate').textContent = (S.freefallRepo
+    ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
+    : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
   if (!S) return;
   $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
 
@@ -717,7 +747,31 @@ function copyLog() {
   navigator.clipboard.writeText($('log').textContent).then(() => toast(''), () => toast('copy failed'));
 }
 async function setOldGangster(on) { await act(async () => { await api('/api/old-gangster', 'POST', { on }); S = await api('/api/state', 'GET'); }); }
-async function setRepo() { await act(async () => { await api('/api/freefall-repo', 'POST', { path: $('ogrepo').value }); S = await api('/api/state', 'GET'); }); }
+// 保存 is only live while the field differs from what is saved, so the button
+// never invites a no-op round trip.
+function syncRepoSave() {
+  const f = $('repopath'), b = $('reposave');
+  if (f && b) b.disabled = busy || f.value.trim() === (S ? (S.freefallRepo || '') : '');
+}
+function repoPill(kind, msg) {
+  const p = $('repopill');
+  p.className = 'pill ' + kind; p.textContent = msg; p.hidden = !msg;
+}
+function goRepo() {
+  $('repopanel').scrollIntoView({behavior: 'smooth', block: 'center'});
+  $('repopath').focus();
+}
+function useDefaultRepo() { $('repopath').value = ''; repoPill(''); syncRepoSave(); $('repopath').focus(); }
+async function setRepo() {
+  repoPill('');
+  await act(async () => {
+    await api('/api/freefall-repo', 'POST', { path: $('repopath').value });
+    S = await api('/api/state', 'GET');
+    // The verdict is the server's: a path that saved but is not a clean og
+    // checkout still reads as an error, with its own reason.
+    repoPill(S.repoOK ? 'ok' : 'err', S.repoOK ? t('repoaved') : S.repoWhy);
+  });
+}
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }
@@ -741,6 +795,8 @@ function echoQueue() {
 }
 // Live while the user types, not only on the 2s poll.
 ['mode', 'priv', 'mt', 'secs'].forEach(i => $(i).addEventListener('input', echoQueue));
+$('repopath').addEventListener('input', syncRepoSave);
+// 浏览 only exists where the directory picker does.
 document.addEventListener('click', e => { if (e.target.id === 'importwrap') closeImports(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImports(); });
 

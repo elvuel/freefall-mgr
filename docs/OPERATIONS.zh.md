@@ -126,7 +126,8 @@ go build -o freefall-mgr.exe .    # Windows
 - 启动器解析：`FREEFALL_VENV` → `FREEFALL_REPO` → `$HOME/projects/freefall`。
 - 该路径是**全局**设置（`Store.FreefallRepo`、`POST /api/freefall-repo`）；old-gangster
   开启时 header 出现输入框，路径不含 freefall `og` 检出（`.git` + freefall remote +
-  `og` + `src/freefall`）时旁边显示原因。
+  `og` + `src/freefall`）时旁边显示原因。state 另带 `repoFromFlag`，仅当当前值来自
+  `-freefall-repo` 时为真；UI 保存即清除。
 - 抓屏：macOS 13 上 SCK 枚举 hang，回退 mss（brain）/ CoreGraphics（client）。
 - TCC：Screen Recording + Accessibility 授给**宿主 app**；按 cdhash 记，client 重建后需重授。
 - 显示器睡眠时 CG 返回 nil，跑前 `caffeinate -u`。
