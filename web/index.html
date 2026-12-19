@@ -809,7 +809,15 @@ document.addEventListener('click', e => { if (e.target.id === 'importwrap') clos
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImports(); });
 
 async function importProviders() {
-  const s = await api('/api/import', 'GET');
+  // Open first: a failed fetch must still show the window, not swallow the click.
+  $('importwrap').hidden = false;
+  let s;
+  try {
+    s = await api('/api/import', 'GET');
+  } catch (e) {
+    $('imports').innerHTML = `<p class="muted">${esc(String(e && e.message || e))}</p>`;
+    return;
+  }
   imports = s.imported || [];
   // 导入 opens a closable floating window over the page, so the list is seen
   // without leaving the current scroll position.
