@@ -130,6 +130,9 @@ With a bound app (private) the client captures only that app's windows.
 - The header checkbox mirrors and flips it (`POST /api/old-gangster`), swapping the
   brain launcher with it.
 - Launcher resolution: `FREEFALL_VENV` then `FREEFALL_REPO` then `$HOME/projects/freefall`.
+- The path is a **global** setting (`Store.FreefallRepo`, `POST /api/freefall-repo`); the
+  header shows an input for it while old-gangster is on, plus a why-banner when the path
+  does not hold a freefall `og` checkout (`.git` + a freefall remote + `og` + `src/freefall`).
 - Capture: on macOS 13 the SCK enumeration hangs, so it falls back to mss (brain) and
   CoreGraphics (client).
 - TCC: Screen Recording + Accessibility go to the **host app**; they are per-cdhash, so
@@ -174,6 +177,7 @@ POST /api/run                 {text, live, private, brain, max_turns, seconds, m
 POST /api/run/stop
 POST /api/log/clear
 POST /api/old-gangster        {on}
+POST /api/freefall-repo       {path}
 ```
 
 ---

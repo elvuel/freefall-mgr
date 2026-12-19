@@ -23,6 +23,8 @@ freefall 侧的故事在 `~/projects/freefall/docs/og-branch-old-mac.md`；这�
 - header checkbox 镜像/翻转（`POST /api/old-gangster`），开→brain 换 `scripts/dev-brain.sh`。
 - `-old-gangster` 强制开；`-freefall-repo <path>` 指 freefall 检出（启动器读
   `FREEFALL_VENV` → `FREEFALL_REPO` → `$HOME/projects/freefall`）。
+- 该路径是全局设置（`Store.FreefallRepo`、`POST /api/freefall-repo`），old-gangster
+  开启时 header 有输入框；`repoCheck` 标出非 freefall `og` 检出的路径。
 
 ## `og` 上的提交
 

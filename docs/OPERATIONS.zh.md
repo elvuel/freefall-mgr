@@ -124,6 +124,9 @@ go build -o freefall-mgr.exe .    # Windows
 - 检测：darwin + x86_64 + `sw_vers` 13.x → 默认开。
 - header checkbox 镜像/翻转（`POST /api/old-gangster`），开→brain 换 `scripts/dev-brain.sh`。
 - 启动器解析：`FREEFALL_VENV` → `FREEFALL_REPO` → `$HOME/projects/freefall`。
+- 该路径是**全局**设置（`Store.FreefallRepo`、`POST /api/freefall-repo`）；old-gangster
+  开启时 header 出现输入框，路径不含 freefall `og` 检出（`.git` + freefall remote +
+  `og` + `src/freefall`）时旁边显示原因。
 - 抓屏：macOS 13 上 SCK 枚举 hang，回退 mss（brain）/ CoreGraphics（client）。
 - TCC：Screen Recording + Accessibility 授给**宿主 app**；按 cdhash 记，client 重建后需重授。
 - 显示器睡眠时 CG 返回 nil，跑前 `caffeinate -u`。
@@ -167,6 +170,7 @@ POST /api/run                 {text, live, private, brain, max_turns, seconds, m
 POST /api/run/stop
 POST /api/log/clear
 POST /api/old-gangster        {on}
+POST /api/freefall-repo       {path}
 ```
 
 ---

@@ -27,6 +27,9 @@ Windows keeps using the Windows binaries. The freefall-side story lives in
 - `-old-gangster` forces it on; `-freefall-repo <path>` says where the freefall
   checkout lives (the launcher reads `FREEFALL_VENV`, then `FREEFALL_REPO`, then
   `$HOME/projects/freefall`).
+- The path is a global setting (`Store.FreefallRepo`, `POST /api/freefall-repo`) with a
+  header input while old-gangster is on; `repoCheck` flags a path that is not a freefall
+  `og` checkout.
 
 ## Commits on `og`
 
