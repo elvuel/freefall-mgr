@@ -651,6 +651,11 @@ $('profiles').addEventListener('click', e => {
   const b = e.target.closest('.prof');
   if (b) pick(b.dataset.n);
 });
+// Double-click a profile to select it and unfold its config in one gesture.
+$('profiles').addEventListener('dblclick', e => {
+  const b = e.target.closest('.prof');
+  if (b) { pick(b.dataset.n); setAgentFold(false); }
+});
 
 // Wall cards get the same treatment: the listener lives on the container the
 // poll rebuilds, so a rebuild between mousedown and mouseup cannot eat the click.
