@@ -40,3 +40,36 @@ usable and easy to use:
 
 The frontend is `go:embed`, so a change is only visible after a **rebuild**; acceptance
 is judged on the rebuilt page, never on the source.
+
+## Repositories and branches
+
+- `origin` = elvuel/freefall-mgr, the public stable release channel.
+- `priv` = elvuel/freefall-mgr-private, the experimental home. One working tree, two
+  remotes; never two clones.
+- Private `main` is the verified line; private `develop` is the experiment line; every
+  feature branch is `F-<number>-<slug>` off develop. The public repo only ever receives
+  promoted merges from develop, never a feature branch.
+- Never rebase a pushed branch.
+
+## Feature points
+
+Every experiment gets a unique number and a branch `F-<number>-<slug>`, and a entry in
+`docs/EXPERIMENTS.md` with four fixed sections: 编号 / 目的 / 方法 / 结果与结论. Failed
+experiments get a conclusion too, so they are not redone.
+
+## Syncing private to public
+
+`scripts/promote.sh F-<number>` applies one feature point to the public repo's develop
+branch. It checks the branch exists, `.probe` passes and `go build` passes, prints the
+commit list and a diff summary, then **stops for a human yes/no** — syncing is never
+automatic. Gates it enforces: build, probe, an EXPERIMENTS conclusion, no secrets.
+
+## Other rules
+
+- Rebuild after any `web/index.html` change; judge the rebuilt page.
+- On macOS a client rebuild drops the TCC grants (per cdhash); re-grant and restart mgr.
+- API keys live only in the user-dir profiles.json; scan history for secrets before
+  pushing to priv.
+- Bump the version and note it in EXPERIMENTS on every promotion.
+- A public hotfix enters the experiment line by cherry-pick onto develop, never by
+  rewriting develop history.
