@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -368,4 +370,31 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true, "proc": view(pr)})
+}
+// handleApps lists candidate bind names: the processes that currently own a
+// window, so the UI can offer a picker instead of making the operator guess.
+func (m *Manager) handleApps(w http.ResponseWriter, r *http.Request) {
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("powershell", "-NoProfile", "-Command",
+			"Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -ExpandProperty Name | Sort-Object -Unique")
+	} else {
+		cmd = exec.Command("ps", "-axo", "comm=")
+	}
+	out, err := cmd.Output()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	seen := map[string]bool{}
+	var apps []string
+	for _, line := range strings.Split(string(out), "\n") {
+		name := strings.TrimSpace(filepath.Base(strings.TrimSpace(line)))
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		apps = append(apps, name)
+	}
+	writeJSON(w, map[string][]string{"apps": apps})
 }
