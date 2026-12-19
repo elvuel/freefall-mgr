@@ -153,14 +153,14 @@
   .launchrow .lgrow label{margin:0;font-size:11px}
   /* Widths live on the labelled column, not the control: inside a column
      flex-basis would mean height. */
-  .launchrow .lgrow:nth-child(1){flex:1 1 320px}
-  .launchrow .lgrow:nth-child(2){flex:0 0 120px}
-  .launchrow .lgrow:nth-child(3){flex:0 0 150px}
-  /* The refresh button is a row sibling, not a column child: inside .lgrow it
-     stretched to the column width and pushed the label row out of alignment. */
+  /* nth-of-type, not nth-child: the refresh button is a row sibling and would
+     shift every nth-child index below it. */
+  .launchrow .lgrow:nth-of-type(1){flex:1 1 320px}
+  .launchrow .lgrow:nth-of-type(2){flex:0 0 120px}
+  .launchrow .lgrow:nth-of-type(3){flex:0 0 150px}
   .launchrow #apprefresh{flex:0 0 auto}
-  .launchrow .lgrow:nth-child(4),.launchrow .lgrow:nth-child(5){flex:0 0 76px}
-  .launchrow .lgrow:nth-child(6){flex:0 0 130px}
+  .launchrow .lgrow:nth-of-type(4),.launchrow .lgrow:nth-of-type(5){flex:0 0 76px}
+  .launchrow .lgrow:nth-of-type(6){flex:0 0 130px}
   .launchrow #runbtn{flex:0 0 auto;margin-left:auto}
   .launchrow #stoprunbtn{flex:0 0 auto}
   .launchnote{margin:8px 0 0}
@@ -281,7 +281,7 @@
         title="background 只作用于一个绑定的 app；留空则每条操作都被拒">
       <datalist id="applist"></datalist></div>
       <button type="button" id="apprefresh" data-i18n="appr" data-i18n-t="apprt"
-        title="重新读取当前有窗口的进程">刷新候选<span class="tip" data-i18n-tip="apprt" data-tip="候选是加载时的快照；新开的 app 要点这里重读有窗口的进程">?</span></button>
+        title="重新读取当前有窗口的进程">刷新候选</button>
       <div class="lgrow"><label for="mt"><span data-i18n="mtl">轮数</span><span class="tip" data-i18n-tip="mtt" data-tip="这条任务的最大轮数；留空默认 100">?</span></label>
       <input id="mt" type="number" min="1" data-i18n-ph="mtp" data-i18n-t="mtt" placeholder="轮数"
         title="这条任务的最大轮数；留空默认 100"></div>
