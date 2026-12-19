@@ -74,6 +74,8 @@
   #log::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
   #log::selection{background:var(--brass-dim);color:#fff}
   #log.empty{color:var(--dim);border-style:dashed}
+  /* The log is keyboard-scrollable, so it needs a visible focus ring. */
+  #log:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
   label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
   .row{display:flex;gap:8px;align-items:center}
   .row>*{flex:1}
@@ -174,6 +176,9 @@
          background:var(--toastbg);border:1px solid var(--err);color:var(--err);font-size:13px;display:none}
   .tag{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim);
        font-family:var(--mono)}
+  /* The og tip sits beside the tag, not inside its <label>: inside, a tap on
+     the "?" would toggle the checkbox it is only explaining. */
+  .ogwrap{display:inline-flex;align-items:center;gap:0}
   .tip{display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;
     background:var(--panel2);border:1px solid var(--line2);color:var(--brass);font-size:10px;cursor:help;
     position:relative;margin-left:5px;vertical-align:middle}
@@ -193,6 +198,15 @@
     .launchrow #runbtn{flex:1 1 100%;margin-left:0}
     .diag{display:none}
     #log{max-height:45vh}
+    /* Touch targets: 15px circles and 22px card buttons are under the 32px
+       minimum, so at phone width every one of them grows to it. */
+    .tip{width:32px;height:32px;line-height:30px;font-size:12px;margin-left:6px}
+    .tip:hover::after,.tip.on::after{left:34px}
+    .tip.r:hover::after,.tip.r.on::after{left:auto;right:34px}
+    .bcard button{min-height:32px;padding:6px 12px;font-size:13px}
+    #importwrap .modal .x{width:32px;height:32px;font-size:16px}
+    .notice .x{min-height:32px;padding:0 12px;font-size:14px}
+    #jumpbtn{min-height:32px}
   }
 </style>
 </head>
@@ -202,7 +216,7 @@
   <span class="dot" id="dot"></span>
   <span class="muted" id="status" role="status" aria-live="polite" data-i18n="notstarted">未启动</span>
   <span class="grow"></span>
-  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster<span class="tip r" data-i18n-tip="ogt" data-tip="为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。">?</span></label>
+  <span class="ogwrap"><label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label><span class="tip r" data-i18n-tip="ogt" data-tip="为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。">?</span></span>
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
 </header>
@@ -252,7 +266,7 @@
       <button type="button" id="runbtn" class="primary" onclick="runTask()" data-i18n="run">运行</button>
       <button type="button" id="stoprunbtn" onclick="stopRun()" hidden data-i18n="stoprun">停止运行</button>
     </div>
-    <p class="muted launchnote" data-i18n="launchnote">不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。</p>
+    <p class="muted launchnote" data-i18n="launchnote">模式选 background 必须填绑定 app，且该 app 要在运行前已经开着；dry-run 只规划不操作。</p>
     <div class="qblock">
       <div class="qhead">
         <label for="queue" data-i18n="queuel">连续运行队列（一行一个任务，依次跑）</label>
@@ -266,10 +280,11 @@
 
   <section class="panel">
     <h2 class="h2act"><span data-i18n="output">输出</span><span class="sp"></span>
+      <button type="button" id="jumpbtn" onclick="jumpLog()" hidden data-i18n="jumplog">跳到最新</button>
       <button type="button" onclick="copyLog()" data-i18n="copylog">复制</button>
       <button type="button" onclick="clearLog()" data-i18n="clearlog">清空</button>
     </h2>
-    <pre id="log" aria-live="polite" data-i18n="none">（无）</pre>
+    <pre id="log" tabindex="0" data-i18n="none" data-i18n-al="logal">（无）</pre>
     <div class="diag"><span class="tag" id="bin"></span></div>
   </section>
 
@@ -279,7 +294,7 @@
       <div id="profiles" role="listbox" aria-label="档案" data-i18n-al="profiles"></div>
       <div class="actrow">
         <button type="button" onclick="newProfile()" data-i18n="new">新建</button>
-        <button type="button" onclick="importProviders()" data-i18n="import">导入</button>
+        <button type="button" id="importbtn" onclick="importProviders()" data-i18n="import">导入</button>
       </div>
       <p class="muted" style="margin:12px 0 0" data-i18n="keynote">api key 随档案存盘（0600），重启不丢；界面只回显名字。</p>
     </section>
@@ -289,8 +304,8 @@
         <button type="button" id="agentfold" onclick="toggleAgent()">收起</button>
       </h2>
       <div class="actrow" style="margin-top:0">
-        <button type="button" onclick="saveProfile()" data-i18n="save">保存档案</button>
-        <button type="button" class="danger" id="delbtn" onclick="delProfile()" data-i18n="del">删除档案</button>
+        <button type="button" id="savebtn" onclick="saveProfile()" data-i18n="save">保存档案</button>
+        <button type="button" class="danger" id="delbtn" onclick="delProfile()" disabled data-i18n="del">删除档案</button>
       </div>
       <div id="agentbody" hidden>
       <div class="subhead" data-i18n="identl">身份</div>
@@ -316,9 +331,9 @@
       <label for="baseurls"><span data-i18n="bu">Base URL 覆盖</span><span class="tip" data-i18n-tip="but" data-tip="覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。">?</span></label>
       <input id="baseurls" autocomplete="off" placeholder="https://my-proxy/v1"
         data-i18n-t="but" title="覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。">
-      <label for="pkey"><span data-i18n="key">API Key</span><span class="tip" data-i18n-tip="keyt" data-tip="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">?</span></label>
+      <label for="pkey"><span data-i18n="key">API Key</span><span class="tip" data-i18n-tip="keyt" data-tip="该 provider 的 api key。随档案存盘（文件 0600），spawn 时注入环境变量；界面只回显名字，不回显值。">?</span></label>
       <input id="pkey" type="password" autocomplete="off" data-i18n-ph="keyph" placeholder="这个 provider 的 key，留空=不设置"
-        data-i18n-t="keyt" title="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">
+        data-i18n-t="keyt" title="该 provider 的 api key。随档案存盘（文件 0600），spawn 时注入环境变量；界面只回显名字，不回显值。">
       </div>
     </section>
   </div>
@@ -328,7 +343,7 @@
     <label for="repopath"><span data-i18n="repol">Freefall 仓库路径</span><span class="tip" data-i18n-tip="reptip" data-tip="必须是 elvuel/freefall 的 og 分支检出。">?</span></label>
     <div class="reprow">
       <input id="repopath" autocomplete="off" data-i18n-ph="repop" placeholder="留空 = ~/projects/freefall">
-      <button type="button" onclick="useDefaultRepo()" data-i18n="repodefault">用默认</button>
+      <button type="button" id="repodefault" onclick="useDefaultRepo()" data-i18n="repodefault">用默认</button>
       <button type="button" id="reposave" onclick="setRepo()" data-i18n="reposave">保存</button>
     </div>
     <p class="repline mono" id="repostate"></p>
@@ -350,7 +365,7 @@
       <p id="confirmmsg" style="margin:0 0 10px"></p>
       <div class="actrow" style="margin-top:0;justify-content:flex-end">
         <button type="button" onclick="closeConfirm()" data-i18n="close">关闭</button>
-        <button type="button" class="danger" onclick="confirmYes()" data-i18n="delconfirm">确认删除</button>
+        <button type="button" class="danger" id="confirmyes" onclick="confirmYes()" data-i18n="delconfirm">确认删除</button>
       </div>
     </div>
   </div>
@@ -374,26 +389,47 @@ let bridgeDown = false;
 let agentFolded = null; // null until the first state lands, then the user's word wins
 let repoSynced = ''; // what we last wrote into #repopath; guards the poll's reset
 let lastCur = null; // last profile name synced into #pname
+let logPinned = true; // the log sticks to the bottom until the operator scrolls up
+let qprog = '';      // "line 2/5" while the queue runs; echoed under 连续运行
+let lastOk = 0;      // ms of the last successful /api/state, for the stale flag
+let stale = false;   // the manager has not answered for more than one poll window
+// Last markup written into the three poll-rebuilt regions. The poll runs every
+// 2s; rewriting identical HTML detaches the button under the user's finger
+// between mousedown and mouseup, so the click never lands.
+let lastProfHTML = null, lastBrainHTML = null, lastSelHTML = null;
 
 const $ = id => document.getElementById(id);
-const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.display = m ? 'block' : 'none'; };
+// Auto-dismissing: a toast with no way out covers the page forever, and an
+// error nobody can still see stops being read.
+let toastTimer = 0;
+const toast = (m, ms) => {
+  const el = $('toast');
+  clearTimeout(toastTimer);
+  el.textContent = m || '';
+  el.style.display = m ? 'block' : 'none';
+  if (m) toastTimer = setTimeout(() => { el.style.display = 'none'; el.textContent = ''; }, ms || 6000);
+};
 
 // i18n: one dictionary, two languages. t() falls back to the key so a missing
 // entry shows as itself instead of undefined.
 const STR = {
   zh: {
     brand:'机舱', notice:'基于 freefall 0.2.0 ~ 0.3.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。', notstarted:'未启动', unreachable:'连不上管理程序', runningword:'运行中',
+    apitimeout:'管理程序 10 秒没应答', stale:'数据可能过期',
     wall:'脑墙', running:'在跑', none:'（无）', launch:'发射台', output:'输出',
     fold:'收起', unfold:'展开', identl:'身份', backl:'后端',
     taskph:'例如：打开记事本，写入 hello，保存到桌面',
     modet:'dry-run 只规划不操作；background 绑单 app、不支持修饰键快捷键；guide 只展示不输入；drive 全窗口可发修饰键。',
     privph:'绑定 app，如 notepad', privt:'background 只作用于一个绑定的 app；留空则每条操作都被拒',
     mtp:'轮数', mtt:'这条任务的最大轮数；留空默认 100', secp:'秒', sect:'客户端等任务结束的预算秒数；留空默认 90。超时只会打印 timed out，任务其实还在 brain 里', braint:'这条任务交给哪个 brain；空=当前档案',
-    run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain', launchnote:'不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。',
+    run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain',
+    launchnote:'模式选 background 必须填绑定 app，且该 app 要在运行前已经开着；dry-run 只规划不操作。',
+    privreq:'background / drive / guide 必须填绑定 app，否则每条操作都被拒',
     queuel:'连续运行队列（一行一个任务，依次跑）', queuebtn:'连续运行',
+    qline:(i,n)=>`第 ${i}/${n} 行`, qtimeout:i=>`第 ${i} 行超时未结束，任务可能还在 brain 里`,
     repoh:'全局设置', repol:'Freefall 仓库路径', repop:'留空 = ~/projects/freefall',
     reptip:'必须是 elvuel/freefall 的 og 分支检出。', repnote:'有效路径 = freefall 的 git 检出且停在 og 分支；留空则回落到 $HOME/projects/freefall。',
-    reposave:'保存', repodefault:'用默认', repoaved:'已保存', repunver:'未校验',
+    reposave:'保存', repodefault:'用默认', repdefaulted:'已回到默认 ~/projects/freefall', repoaved:'已保存', repunver:'未校验',
     repcur:'当前：', repok:'og 分支 OK', repnone:'未设置', repwill:'将用 ~/projects/freefall',
     repflag:'本次由 -freefall-repo 指定', repogoto:'去设置',
     profiles:'档案', new:'新建', import:'导入', ogt:'为什么有 old-gangster：那台老当益壮的老宝贝 Mac（macOS 13 / x86_64 / Swift 5.8）跑不了 installed app，只能用 freefall 仓库 og 分支的 venv 当大脑；新 Mac 与 Windows 不受影响。', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
@@ -403,10 +439,11 @@ const STR = {
     dec:'Decider', dect:'安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:<整段 provider spec（含 model）> 用自家 provider。留空自动 fallback 到 structured:<该档案 provider>。', decph:'留空 fallback / local / openai:gpt-6-luna',
     stt:'STT', sttt:'语音转文字后端；留空用 freefall 默认。', sttph:'留空用默认',
     bu:'Base URL 覆盖', but:'覆盖该 provider 的 api base url（如自家代理）；留空用 vendor 默认地址。',
-    key:'API Key', keyt:'该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。', keyph:'这个 provider 的 key，留空=不设置',
+    key:'API Key', keyt:'该 provider 的 api key。随档案存盘（文件 0600），spawn 时注入环境变量；界面只回显名字，不回显值。', keyph:'这个 provider 的 key，留空=不设置',
     save:'保存档案', del:'删除档案', delconfirm:'确认删除', sport:'serve 端口', sportt:'这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。',
     startbrain:'启动 brain', stop:'停止', stoprun:'停止运行', queuecancel:'队列已取消', imported:'导入的 provider', close:'关闭',
     slotfull:'空槽 · 启动档案即上墙', slot:'空槽', exited:'退出', curprof:'当前档案', start:'启动', copylog:'复制', clearlog:'清空',
+    jumplog:'跳到最新', logal:'任务输出',
     logrun:'(运行)', logexit:'(退出', notready:'brain 未在 20 秒内就绪，看输出',
     namereq:'档案名不能为空', delconf:n=>`删除档案「${n}」？密钥会一起丢。`,
     taskreq:'任务文本不能为空', queueempty:'队列为空', queuedone:'队列跑完',
@@ -414,17 +451,21 @@ const STR = {
   },
   en: {
     brand:'Cockpit', notice:'Built on freefall 0.2.0 ~ 0.3.0 (Windows). A toy for feeling out freefall, not a product; may freefall keep getting better.', notstarted:'not started', unreachable:'manager unreachable', runningword:'running',
+    apitimeout:'manager did not answer in 10s', stale:'data may be stale',
     wall:'Brain wall', running:'running', none:'(none)', launch:'Launch pad', output:'Output',
     fold:'Collapse', unfold:'Expand', identl:'Identity', backl:'Backend',
     taskph:'e.g. open notepad, type hello, save to desktop',
     modet:'dry-run plans only; background binds one app and refuses modifier shortcuts; guide shows without typing; drive shares all windows and allows modifiers.',
     privph:'bind an app, e.g. notepad', privt:'background acts on one bound app; blank denies every action',
     mtp:'turns', mtt:'max turns for this task; blank defaults to 100', secp:'secs', sect:'client budget in seconds waiting for the task; blank defaults to 90. a timeout only prints timed out; the task keeps running in the brain', braint:'which brain takes this task; blank = current profile',
-    run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain', launchnote:'without background it is a dry-run; with it, bind an app that is already open.',
+    run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain',
+    launchnote:'background needs a bound app that is already open; dry-run only plans.',
+    privreq:'background / drive / guide needs a bound app, or every action is refused',
     queuel:'Run queue (one task per line, run in order)', queuebtn:'Run queue',
+    qline:(i,n)=>`line ${i}/${n}`, qtimeout:i=>`line ${i} timed out; the task may still be running in the brain`,
     repoh:'Global settings', repol:'Freefall repo path', repop:'blank = ~/projects/freefall',
     reptip:'must be an elvuel/freefall checkout on the og branch.', repnote:'a valid path is a git checkout of freefall on branch og; empty falls back to $HOME/projects/freefall.',
-    reposave:'Save', repodefault:'Use default', repoaved:'Saved', repunver:'unverified',
+    reposave:'Save', repodefault:'Use default', repdefaulted:'back to the ~/projects/freefall default', repoaved:'Saved', repunver:'unverified',
     repcur:'current: ', repok:'og branch OK', repnone:'not set', repwill:'will use ~/projects/freefall',
     repflag:'set this run by -freefall-repo', repogoto:'Set it',
     profiles:'Profiles', new:'New', import:'Import', ogt:'Why old-gangster exists: the still-hardy old Mac (macOS 13 / x86_64 / Swift 5.8) cannot run the installed app, so its brain is the freefall repo og branch venv; new Macs and Windows are unaffected.', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
@@ -434,10 +475,11 @@ const STR = {
     dec:'Decider', dect:'safety-gate backend: local offline regex, openai calls a model, structured:<full provider spec> uses your own provider. blank falls back to structured:<this profile provider>.', decph:'blank fallback / local / openai:gpt-6-luna',
     stt:'STT', sttt:'speech-to-text backend; blank uses the freefall default.', sttph:'blank = default',
     bu:'Base URL override', but:'override this provider api base url (e.g. your own proxy); blank uses the vendor default.',
-    key:'API Key', keyt:'this provider api key. kept in memory only, injected as env at spawn; refill after a manager restart.', keyph:'this provider key, blank = unset',
+    key:'API Key', keyt:'this provider api key. stored with the profile (file 0600), injected as env at spawn; the UI echoes names, never values.', keyph:'this provider key, blank = unset',
     save:'Save profile', del:'Delete profile', delconfirm:'Confirm delete', sport:'serve port', sportt:'this brain serve port; per brain, prefilled from the profile on select.',
     startbrain:'Start brain', stop:'Stop', stoprun:'Stop run', queuecancel:'queue cancelled', imported:'Imported providers', close:'Close',
     slotfull:'empty slot · start a profile to fill it', slot:'empty slot', exited:'exited', curprof:'current profile', start:'Start', copylog:'Copy', clearlog:'Clear',
+    jumplog:'Jump to latest', logal:'task output',
     logrun:'(running)', logexit:'(exited', notready:'brain not ready in 20s, see output',
     namereq:'profile name required', delconf:n=>`Delete profile “${n}”? its keys go too.`,
     taskreq:'task text required', queueempty:'queue empty', queuedone:'queue done',
@@ -468,13 +510,23 @@ function setTheme() {
 }
 document.documentElement.dataset.theme = THEME;
 
+// A hung fetch used to pin `polling` forever, so every later poll was dropped
+// and the page froze on stale data with no sign of it. Abort at 10s instead.
+const API_MS = 10000;
 async function api(path, method, body) {
-  const r = await fetch(path, {method, body: body ? JSON.stringify(body) : undefined,
-    headers: body ? {'Content-Type':'application/json'} : undefined});
-  let j = null;
-  try { j = await r.json(); } catch (_) { /* non-JSON body */ }
-  if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ('HTTP ' + r.status));
-  return j;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), API_MS);
+  try {
+    const r = await fetch(path, {method, body: body ? JSON.stringify(body) : undefined,
+      headers: body ? {'Content-Type':'application/json'} : undefined, signal: ac.signal});
+    let j = null;
+    try { j = await r.json(); } catch (_) { /* non-JSON body */ }
+    if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    return j;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error(t('apitimeout'));
+    throw e;
+  } finally { clearTimeout(timer); }
 }
 
 // Every action clears the toast first, so a stale error never outlives its action.
@@ -487,9 +539,12 @@ async function act(fn) {
 }
 
 function render() {
+  // Every line below reads S, so the cold-start guard has to be first: before
+  // it, render() threw on `S.oldGangster` and the status never left 未启动.
+  if (!S) return;
   // The header checkbox mirrors the server's selector, including the
   // default-on from old-Mac detection.
-  const og = $('og'); if (og) og.checked = !!S.oldGangster;
+  const og = $('og'); og.checked = !!S.oldGangster;
   // The alert only speaks when old-gangster is on and the path is not clean;
   // the editor itself lives in 全局设置 and is always there.
   const alert = $('repoalert'); const bad = !!(S.oldGangster && !S.repoOK);
@@ -508,21 +563,23 @@ function render() {
   $('repostate').textContent = (S.freefallRepo
     ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
     : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
-  if (!S) return;
   $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
 
-  $('profiles').innerHTML = S.profiles.map(p =>
+  const profHTML = S.profiles.map(p =>
     `<button type="button" class="prof" role="option" data-n="${esc(p.name)}"
        aria-selected="${p.name === S.active}">
        <span class="n">${esc(p.name)}</span>
        ${(S.keys[p.name]||[]).length ? `<span class="keyed">key×${S.keys[p.name].length}</span>` : ''}
      </button>`).join('') || '<p class="muted">没有档案</p>';
+  if (profHTML !== lastProfHTML) { $('profiles').innerHTML = profHTML; lastProfHTML = profHTML; }
 
   const brains = S.brains || {};
   const running = Object.keys(brains).filter(n => brains[n] && brains[n].running);
   const on = running.length > 0;
-  $('dot').className = 'dot' + (bridgeDown ? ' down' : on ? ' on' : '');
-  $('status').textContent = bridgeDown ? t('unreachable') : on ? running.join('、') + ' ' + t('runningword') : t('notstarted');
+  $('dot').className = 'dot' + (bridgeDown || stale ? ' down' : on ? ' on' : '');
+  $('status').textContent = bridgeDown ? t('unreachable')
+    : stale ? t('stale')
+    : on ? running.join('、') + ' ' + t('runningword') : t('notstarted');
   $('braincount').textContent = running.length;
   // The wall's start/stop strip names the profile it acts on, and the queue
   // block echoes the row-1 settings it inherits instead of hiding them.
@@ -531,34 +588,43 @@ function render() {
   // First paint decides the fold: a live profile means the config is noise,
   // no profiles means it is the only thing to fill in.
   if (agentFolded === null) setAgentFold(S.profiles.length ? !!S.active : false);
+  // Every control an action() guard would swallow has to read as disabled, or
+  // the page invites a click that does nothing.
   $('startbtn').disabled = busy;
   $('stopbtn').disabled = busy;
-  $('runbtn').disabled = busy;
   $('tasktext').disabled = busy;
+  $('og').disabled = busy;
+  $('savebtn').disabled = busy;
+  $('delbtn').disabled = busy || !cur;
+  $('repodefault').disabled = busy;
+  $('importbtn').disabled = busy;
+  syncRunGate();
   const lastrun = (S.runs || [])[(S.runs || []).length - 1];
   $('stoprunbtn').hidden = !(lastrun && lastrun.running);
 
   // The wall: one card per brain, state first, the live action within reach.
   // An exited brain's card still carries a forward action: 启动.
-  $('brains').innerHTML = Object.entries(brains).map(([n, b]) =>
+  const brainHTML = Object.entries(brains).map(([n, b]) =>
     `<div class="bcard${b.running ? '' : ' off'}">
        <div class="top"><span class="bid">${esc(b.id || n)}</span>
          <span class="bname">${b.name ? esc(b.name) : esc(n)}</span></div>
        <div class="bport">:${b.port || '?'}</div>
        <div class="bst${b.running ? ' on' : ''}">${b.running ? esc(t('runningword')) : esc(t('exited')) + ' ' + (b.code ?? '')}</div>
        ${b.running
-         ? `<button type="button" class="danger" onclick="stopBrain('${esc(n)}')">${esc(t('stop'))}</button>`
-         : `<button type="button" onclick="startBrain('${esc(n)}')">${esc(t('start'))}</button>`}
+         ? `<button type="button" class="danger" data-act="stop" data-n="${esc(n)}"${busy ? ' disabled' : ''}>${esc(t('stop'))}</button>`
+         : `<button type="button" data-act="start" data-n="${esc(n)}"${busy ? ' disabled' : ''}>${esc(t('start'))}</button>`}
      </div>`).join('') ||
     `<div class="bcard slot">${esc(t('slotfull'))}</div><div class="bcard slot">${esc(t('slot'))}</div>`;
+  if (brainHTML !== lastBrainHTML) { $('brains').innerHTML = brainHTML; lastBrainHTML = brainHTML; }
 
   // The run's brain picker lists only running brains, by handle. The poll
   // rewrites it every 2s, so remember the pick and put it back, or the select
   // snaps to 当前档案 under the user's hand.
   const keepBrain = $('brain').value;
-  $('brain').innerHTML = `<option value="">${esc(t('curprof'))}</option>` +
+  const selHTML = `<option value="">${esc(t('curprof'))}</option>` +
     Object.entries(brains).filter(([, b]) => b.running)
       .map(([n, b]) => `<option value="${b.id || n}">${n}${b.id ? ' ' + b.id : ''}${b.name ? ' “' + esc(b.name) + '”' : ''}</option>`).join('');
+  if (selHTML !== lastSelHTML) { $('brain').innerHTML = selHTML; lastSelHTML = selHTML; }
   if (keepBrain) $('brain').value = [...$('brain').options].some(o => o.value === keepBrain) ? keepBrain : '';
 
   // One section per brain, then the runs; never one merged stream.
@@ -567,11 +633,13 @@ function render() {
   const runs = S.runs.map(p =>
     `── ${p.kind} ${p.running ? esc(t('logrun')) : esc(t('logexit')) + ' ' + p.code + ')'}\n` + (p.lines || []).join('\n'));
   const log = $('log');
-  const keep = log.scrollTop;
   const body = [...sections, ...runs].join('\n\n');
   log.classList.toggle('empty', !body);
   log.textContent = body || t('none');
-  log.scrollTop = keep;
+  // Restoring the old scrollTop made the log fall behind every new line. Stick
+  // to the bottom unless the operator scrolled up to read; 跳到最新 is the way back.
+  if (logPinned) log.scrollTop = log.scrollHeight;
+  $('jumpbtn').hidden = logPinned;
 }
 
 // Profiles are clicked through one delegated listener, so a name containing a
@@ -580,6 +648,28 @@ $('profiles').addEventListener('click', e => {
   const b = e.target.closest('.prof');
   if (b) pick(b.dataset.n);
 });
+
+// Wall cards get the same treatment: the listener lives on the container the
+// poll rebuilds, so a rebuild between mousedown and mouseup cannot eat the click.
+$('brains').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b || b.disabled) return;
+  if (b.dataset.act === 'stop') stopBrain(b.dataset.n); else startBrain(b.dataset.n);
+});
+
+// Scrolled up means reading, not ignoring: stop pinning, and offer the way back.
+$('log').addEventListener('scroll', () => {
+  const l = $('log');
+  logPinned = l.scrollTop + l.clientHeight >= l.scrollHeight - 8;
+  $('jumpbtn').hidden = logPinned;
+});
+function jumpLog() {
+  const l = $('log');
+  logPinned = true;
+  l.scrollTop = l.scrollHeight;
+  $('jumpbtn').hidden = true;
+  l.focus();
+}
 
 function pick(name) {
   cur = name; draft = false;
@@ -604,12 +694,19 @@ async function refresh() {
   polling = true;
   try {
     S = await api('/api/state', 'GET');
-    bridgeDown = false;
+    bridgeDown = false; stale = false; lastOk = Date.now();
     if (cur === null && !draft && S.profiles.length) pick(S.profiles[0].name);
   } catch (e) {
     bridgeDown = true;           // the dot must be able to lie, or it must say so
   } finally { polling = false; }
   render();
+}
+
+// A poll that never returns used to pin `polling` and silently stop the page
+// from ever updating again. Say so instead.
+function checkStale() {
+  const s = !!(lastOk && Date.now() - lastOk > API_MS + 2000);
+  if (s !== stale) { stale = s; render(); }
 }
 
 async function saveProfile() {
@@ -618,9 +715,12 @@ async function saveProfile() {
     if (!name) throw new Error(t('namereq'));
     // base_url, not BaseURL: the Go tag has an underscore, which
     // case-insensitive matching does not bridge.
+    // port rides along: without it Upsert sees 0 and resets the profile to
+    // 8765 on every save, silently undoing the 控制 panel's port.
     S = await api('/api/profiles', 'POST',
       {name, provider: $('provider').value.trim(), decider: $('decider').value.trim(),
        stt: $('stt').value.trim(), base_url: $('baseurls').value.trim(),
+       port: parseInt($('sport').value, 10) || 0,
        key: $('pkey').value});
     cur = name; draft = false;
   });
@@ -689,6 +789,7 @@ async function runTask() {
   const text = $('tasktext').value;
   if (!text.trim()) { toast(t('taskreq')); return; }
   const mode = $('mode').value;
+  if (mode !== 'dry-run' && !$('priv').value.trim()) { toast(t('privreq')); return; }
   await act(async () => {
     const mt = $('mt').value.trim();
     const sec = $('secs').value.trim();
@@ -706,35 +807,47 @@ async function runQueue() {
   if (!lines.length) { toast(t('queueempty')); return; }
   const mode = $('mode').value;
   const priv = mode === 'dry-run' ? '' : $('priv').value.trim();
-  $('queuebtn').disabled = true;
+  if (mode !== 'dry-run' && !priv) { toast(t('privreq')); return; }
   queueCancel = false;
+  // busy around the whole loop: without it every control stayed live and the
+  // guard swallowed the clicks, and the queue looked idle while it ran.
+  busy = true; qprog = ''; render();
+  let verdict = t('queuedone');
   try {
-    for (const text of lines) {
-      if (queueCancel) { toast(t('queuecancel')); break; }
+    for (let li = 0; li < lines.length; li++) {
+      if (queueCancel) { verdict = t('queuecancel'); break; }
+      qprog = t('qline')(li + 1, lines.length); echoQueue();
+      const text = lines[li];
       // The planner is a model: it sometimes emits a modifier shortcut or
       // stops early. Retry the line until it lands clean, twice at most.
-      let last = null;
+      let last = null, timedOut = false;
       for (let attempt = 0; attempt < 3; attempt++) {
         const mt = $('mt').value.trim();
         const sec = $('secs').value.trim();
         await api('/api/run', 'POST', {text, mode, private: priv, brain: $('brain').value,
           max_turns: mt ? parseInt(mt, 10) : 0, seconds: sec ? parseInt(sec, 10) : 0});
+        // The wait budget running out is a verdict, not a finished line.
+        timedOut = true;
         for (let i = 0; i < 240; i++) {
           const s = await api('/api/state', 'GET');
           const runs = s.runs || [];
           last = runs[runs.length - 1];
-          if (last && !last.running) break;
+          if (last && !last.running) { timedOut = false; break; }
           await new Promise(r => setTimeout(r, 500));
         }
+        if (timedOut) { verdict = t('qtimeout')(li + 1); break; }
         const bad = last && (last.lines || []).join('\n').match(/task stopped|ok=false|bad_command/);
         if (!bad) break;
         toast(t('retry')(text, attempt + 1));
       }
+      if (timedOut) break;
     }
-    toast(t('queuedone'));
+  } catch (e) {
+    verdict = String(e && e.message || e);
   } finally {
-    $('queuebtn').disabled = false;
-    S = await api('/api/state', 'GET');
+    busy = false; qprog = ''; echoQueue(); render();
+    toast(verdict);
+    try { S = await api('/api/state', 'GET'); } catch (_) { /* keep the last state */ }
     render();
   }
 }
@@ -789,7 +902,18 @@ function goRepo() {
   $('repopanel').scrollIntoView({behavior: 'smooth', block: 'center'});
   $('repopath').focus();
 }
-function useDefaultRepo() { $('repopath').value = ''; repoSynced = ''; repoPill(''); syncRepoSave(); $('repopath').focus(); }
+// Blanking the field alone was a lie: the next poll wrote the saved path back.
+// Clear the saved value too, so 用默认 means what it says.
+async function useDefaultRepo() {
+  await act(async () => {
+    await api('/api/freefall-repo', 'POST', { path: '' });
+    S = await api('/api/state', 'GET');
+    repoSynced = S.freefallRepo || '';
+    $('repopath').value = repoSynced;
+    repoPill('ok', t('repdefaulted'));
+  });
+  $('repopath').focus();
+}
 async function setRepo() {
   repoPill('');
   await act(async () => {
@@ -804,7 +928,9 @@ async function setRepo() {
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }
-function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; }
+// Focus the destructive button: the dialog is modal, so keyboard and screen
+// reader users land on it instead of on the page behind.
+function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; $('confirmyes').focus(); }
 function closeConfirm() { $('confirmwrap').hidden = true; }
 function closeNotice() { $('notice').hidden = true; }
 
@@ -822,10 +948,20 @@ function toggleAgent() { setAgentFold(!agentFolded); }
 function echoQueue() {
   const qm = $('mode').value;
   $('qecho').textContent = [qm, qm === 'dry-run' ? '—' : ($('priv').value.trim() || '—'),
-    $('mt').value.trim() || '100', $('secs').value.trim() || '90'].join(' · ');
+    $('mt').value.trim() || '100', $('secs').value.trim() || '90'].join(' · ') + (qprog ? ' · ' + qprog : '');
+}
+
+// background/drive/guide with a blank bind denies every action, so 运行 must not
+// be live: it would start a run that refuses itself.
+function syncRunGate() {
+  const blank = $('mode').value !== 'dry-run' && !$('priv').value.trim();
+  $('priv').setAttribute('aria-invalid', blank ? 'true' : 'false');
+  $('priv').title = blank ? t('privreq') : t('privt');
+  $('runbtn').disabled = busy || blank;
+  $('queuebtn').disabled = busy || blank;
 }
 // Live while the user types, not only on the 2s poll.
-['mode', 'priv', 'mt', 'secs'].forEach(i => $(i).addEventListener('input', echoQueue));
+['mode', 'priv', 'mt', 'secs'].forEach(i => $(i).addEventListener('input', () => { echoQueue(); syncRunGate(); }));
 $('repopath').addEventListener('input', syncRepoSave);
 // 浏览 only exists where the directory picker does.
 document.addEventListener('click', e => { if (e.target.id === 'importwrap') closeImports(); });
@@ -892,8 +1028,12 @@ async function addSelected() {
 $('tasktext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runTask(); } });
 
 applyI18n();
+// The default mode is background with a blank bind, so gate 运行 before the
+// first poll lands rather than a couple of seconds into it.
+syncRunGate();
 refresh();
 setInterval(refresh, 2000);
+setInterval(checkStale, 2000);
 </script>
 </body>
 </html>

@@ -21,7 +21,8 @@ not a single-person edit. Dispatch these domain experts to take part:
   the real artifact and call out generic, interchangeable UI.
 
 Several may run in parallel, but each must return a checkable conclusion; "looks fine"
-does not count.
+does not count. There is no size exemption: a one-line change to the UI still gets the
+expert pass, because the failures that reach the user are rarely the big edits.
 
 ## Design goal: usable and easy
 
