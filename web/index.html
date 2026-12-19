@@ -61,6 +61,25 @@
   .muted{color:var(--dim);font-size:12px}
   .mono{font-family:var(--mono)}
 
+  /* 全局设置条：old-gangster 下的 freefall 检出路径。贴在 header 下，
+     用 panel2 抬升一层 + 黄铜左边线，读作设置带而非浮片。 */
+  #ogbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:9px 20px;background:var(--panel2);border-bottom:1px solid var(--line);
+    box-shadow:inset 3px 0 0 var(--brass-dim)}
+  #ogbar[hidden]{display:none}
+  #ogbar .oglab{flex:0 0 auto;margin:0;font-size:11px;font-weight:600;color:var(--dim);
+    text-transform:uppercase;letter-spacing:.12em}
+  #ogbar .ogfield{flex:1 1 240px;min-width:0}
+  #ogbar button{flex:0 0 auto}
+  /* 空的时候不占位，有内容才是一枚提示药丸 */
+  #ogrepo-why{flex:0 1 auto;font-size:12px;color:var(--err);
+    border:1px solid var(--err);border-radius:20px;padding:1px 9px;background:none}
+  #ogrepo-why:empty{display:none}
+  @media (max-width:560px){
+    #ogbar{padding:8px 12px}
+    #ogbar .oglab{flex:1 1 100%}
+  }
+
   /* 脑墙：第一屏主体 */
   #brains{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
   .bcard{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--ok);
@@ -133,10 +152,11 @@
   <span class="tag" id="bin"></span>
   <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
 </header>
-<div id="ogbar" hidden style="display:flex;gap:6px;align-items:center;padding:4px 8px">
-  <input id="ogrepo" style="flex:1" placeholder="freefall 检出路径（elvuel/freefall 的 og 分支）">
-  <button type="button" onclick="setRepo()">保存</button>
-  <span id="ogrepo-why" class="muted"></span>
+<div id="ogbar" hidden>
+  <label class="oglab" for="ogrepo" data-i18n="ogrepol">freefall 检出</label>
+  <input id="ogrepo" class="ogfield" data-i18n-ph="ogrepop" placeholder="freefall 检出路径（elvuel/freefall 的 og 分支）">
+  <button type="button" onclick="setRepo()" data-i18n="ogsavel">保存</button>
+  <span id="ogrepo-why" role="status" aria-live="polite"></span>
 </div>
 
 <div class="wrap">
@@ -272,6 +292,7 @@ const STR = {
     mtp:'轮数', mtt:'这条任务的最大轮数；留空默认 100', secp:'秒', sect:'客户端等任务结束的预算秒数；留空默认 90。超时只会打印 timed out，任务其实还在 brain 里', braint:'这条任务交给哪个 brain；空=当前档案',
     run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain', launchnote:'不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。',
     queuel:'连续运行队列（一行一个任务，依次跑）', queuebtn:'连续运行',
+    ogrepol:'freefall 检出', ogrepop:'freefall 检出路径（elvuel/freefall 的 og 分支）', ogsavel:'保存',
     profiles:'档案', new:'新建', import:'导入', keynote:'api key 随档案存盘（0600），重启不丢；界面只回显名字。',
     agent:'Agent 配置', pl:'档案名',
     prov:'Provider（vendor:model）', provt:'vendor:model，如 openai-compatible:unbound。vendor 决定走哪个 provider 实现和读哪个 key 环境变量；model 是模型名。',
@@ -297,6 +318,7 @@ const STR = {
     mtp:'turns', mtt:'max turns for this task; blank defaults to 100', secp:'secs', sect:'client budget in seconds waiting for the task; blank defaults to 90. a timeout only prints timed out; the task keeps running in the brain', braint:'which brain takes this task; blank = current profile',
     run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain', launchnote:'without background it is a dry-run; with it, bind an app that is already open.',
     queuel:'Run queue (one task per line, run in order)', queuebtn:'Run queue',
+    ogrepol:'freefall checkout', ogrepop:'path to the freefall checkout (elvuel/freefall, og branch)', ogsavel:'Save',
     profiles:'Profiles', new:'New', import:'Import', keynote:'api keys are stored with the profile (0600) and survive restarts; the UI only echoes names.',
     agent:'Agent config', pl:'Profile name',
     prov:'Provider (vendor:model)', provt:'vendor:model, e.g. openai-compatible:unbound. vendor picks the provider impl and key env var; model is the model name.',
