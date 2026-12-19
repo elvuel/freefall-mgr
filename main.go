@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"os/signal"
 	"strconv"
 	"syscall"
@@ -38,12 +37,6 @@ func main() {
 	bins := FindBin()
 	if *brain != "" {
 		bins.Brain = *brain
-	} else if *oldGangster {
-		// The old Mac has no installed Freefall.app; the brain is the repo's
-		// venv, launched by the script beside this binary.
-		if exe, err := os.Executable(); err == nil {
-			bins.Brain = filepath.Join(filepath.Dir(exe), "scripts", "dev-brain.sh")
-		}
 	}
 	if *client != "" {
 		bins.Client = *client
@@ -52,6 +45,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// The flag forces it on; otherwise the environment decides: an old Mac
+	// defaults to the compat stack until the checkbox says otherwise.
+	m.SetOldGangster(*oldGangster || detectOldGangster())
 	// Whatever path main exits by, the brains and runs it started go with it.
 	shutdown := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -75,6 +71,7 @@ func main() {
 	mux.HandleFunc("POST /api/run", m.handleRun)
 	mux.HandleFunc("POST /api/log/clear", m.handleLogClear)
 	mux.HandleFunc("POST /api/run/stop", m.handleRunStop)
+	mux.HandleFunc("POST /api/old-gangster", m.handleOldGangster)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 

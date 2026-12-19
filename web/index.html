@@ -131,6 +131,7 @@
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
   <span class="tag" id="bin"></span>
+  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
 </header>
 
 <div class="wrap">
@@ -350,6 +351,9 @@ async function act(fn) {
 }
 
 function render() {
+  // The header checkbox mirrors the server's selector, including the
+  // default-on from old-Mac detection.
+  const og = $('og'); if (og) og.checked = !!S.oldGangster;
   if (!S) return;
   $('bin').textContent = `brain: ${S.bins.Brain} · client: ${S.bins.Client}`;
 
@@ -606,6 +610,7 @@ let imports = [];
 function copyLog() {
   navigator.clipboard.writeText($('log').textContent).then(() => toast(''), () => toast('copy failed'));
 }
+async function setOldGangster(on) { await act(async () => { await api('/api/old-gangster', 'POST', { on }); S = await api('/api/state', 'GET'); }); }
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }

@@ -82,6 +82,9 @@ type Manager struct {
 	runSeq int
 	// maxTurns is the per-task turn cap sent with the last run; 0 means 100.
 	maxTurns int
+	// oldGangster is the old-Mac compat selector: on, the brain is the repo
+	// venv launcher instead of an installed Freefall.app.
+	oldGangster bool
 }
 
 func defaultStorePath() (string, error) {

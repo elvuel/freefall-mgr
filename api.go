@@ -19,6 +19,8 @@ type apiState struct {
 	Keys      map[string][]string  `json:"keys"`
 	Brains    map[string]procView  `json:"brains"`
 	Runs      []procView           `json:"runs"`
+	// OldGangster is the old-Mac compat selector the UI checkbox mirrors.
+	OldGangster bool `json:"oldGangster"`
 }
 
 type procView struct {
@@ -60,8 +62,25 @@ func (m *Manager) state() apiState {
 	}
 	return apiState{
 		Bin: m.bins, StorePath: m.path, Profiles: profs, Active: act.Name,
-		Keys: keys, Brains: brains, Runs: runs,
+		Keys: keys, Brains: brains, Runs: runs, OldGangster: m.OldGangster(),
 	}
+}
+
+// handleOldGangster flips the old-Mac compat selector from the UI checkbox.
+func (m *Manager) handleOldGangster(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		fail(w, 405, "用 POST")
+		return
+	}
+	var body struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		fail(w, 400, "JSON 解析失败: "+err.Error())
+		return
+	}
+	m.SetOldGangster(body.On)
+	writeJSON(w, m.state())
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
