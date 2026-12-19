@@ -41,19 +41,6 @@ usable and easy to use:
 The frontend is `go:embed`, so a change is only visible after a **rebuild**; acceptance
 is judged on the rebuilt page, never on the source.
 
-<<<<<<< HEAD
-=======
-## Repositories and branches
-
-- `origin` = elvuel/freefall-mgr, the public stable release channel.
-- `priv` = elvuel/freefall-mgr-private, the experimental home. One working tree, two
-  remotes; never two clones.
-- Private `main` is the verified line; private `develop` is the experiment line; every
-  feature branch is `F-<number>-<slug>` off develop. The public repo only ever receives
-  promoted merges from develop, never a feature branch.
-- Never rebase a pushed branch.
-
->>>>>>> origin/develop
 ## Feature points
 
 Every experiment gets a unique number and a branch `F-<number>-<slug>`, and a entry in
@@ -64,18 +51,6 @@ experiments get a conclusion too, so they are not redone.
 point updates its EXPERIMENTS entry in the same commit; a promotion updates the 结果与
 结论 line in the same commit as the public push. An entry that lags the code is a defect.
 
-<<<<<<< HEAD
-=======
-## Syncing private to public
-
-Promotion is human-invoked and then automatic. The human chooses the feature point;
-from there `skills/promote/SKILL.md` runs to completion without further questions:
-gates (build, probe, EXPERIMENTS entry), merge onto private develop, then merge onto
-public develop with conflicts auto-resolved, rebuild, and push. `scripts/promote.sh`
-is the same procedure as a script. Never rewrite public history; never push a feature
-branch to public directly.
-
->>>>>>> origin/develop
 ## Other rules
 
 - Rebuild after any `web/index.html` change; judge the rebuilt page.
