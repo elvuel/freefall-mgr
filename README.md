@@ -29,6 +29,11 @@ brain becomes [scripts/dev-brain.sh](scripts/dev-brain.sh), which runs the
 freefall repo's venv, instead of an installed Freefall.app. A normal Mac leaves
 the flag off and picks up the installed app as usual; Windows is unaffected.
 
+`-freefall-repo <path>` says where that checkout lives; the launcher reads
+`FREEFALL_VENV`, then `FREEFALL_REPO`, then `$HOME/projects/freefall`. Point it
+at any clone of `elvuel/freefall` (branch `og`) when it is not in the default
+place.
+
 ## Two executables, not one
 
 Freefall installs two programs on Windows and they are easy to confuse:
