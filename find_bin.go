@@ -89,6 +89,23 @@ func FindBin() Binaries {
 	if b.Brain == "" {
 		b.Brain = brainLaunchers()[0]
 	}
+	// On a Mac the client is a swift build product, not an installed binary, so
+	// look in the freefall checkout's build dir before falling back to PATH.
+	if b.Client == client && runtime.GOOS != "windows" {
+		roots := []string{os.Getenv("FREEFALL_REPO")}
+		if home, err := os.UserHomeDir(); err == nil {
+			roots = append(roots, filepath.Join(home, "projects", "freefall"))
+		}
+		for _, root := range roots {
+			if root == "" {
+				continue
+			}
+			if m, _ := filepath.Glob(filepath.Join(root, "app", ".build", "*", "release", client)); len(m) > 0 {
+				b.Client = m[0]
+				break
+			}
+		}
+	}
 	if b.Client == client {
 		if p, err := exec.LookPath(client); err == nil {
 			b.Client = p
