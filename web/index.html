@@ -772,7 +772,7 @@ async function delProfile() {
 }
 function confirmYes() {
   closeConfirm();
-  act(async () => {
+  return act(async () => {
     S = await api('/api/profiles?name=' + encodeURIComponent(cur), 'DELETE');
     cur = null; draft = false;
     ['pname','provider','decider','stt','baseurls','pkey'].forEach(i => $(i).value = '');

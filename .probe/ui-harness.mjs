@@ -17,7 +17,7 @@ const listeners = {};
 const writes = { log: 0, keyrows: 0 };
 function el(id) {
   if (els.has(id)) return els.get(id);
-  const s = { value: '', textContent: '', innerHTML: '', className: '', disabled: false, checked: false, scrollTop: 0, style: {} };
+  const s = { value: '', textContent: '', innerHTML: '', className: '', disabled: false, checked: false, scrollTop: 0, scrollHeight: 0, clientHeight: 0, style: {} };
   const o = {
     get value() { return s.value; }, set value(v) { s.value = v; },
     get textContent() { return s.textContent; }, set textContent(v) { s.textContent = v; if (id === 'log') writes.log++; },
@@ -26,7 +26,14 @@ function el(id) {
     get disabled() { return s.disabled; }, set disabled(v) { s.disabled = v; },
     get checked() { return s.checked; }, set checked(v) { s.checked = v; },
     get scrollTop() { return s.scrollTop; }, set scrollTop(v) { s.scrollTop = v; },
+    get scrollHeight() { return s.scrollHeight; }, set scrollHeight(v) { s.scrollHeight = v; },
+    get clientHeight() { return s.clientHeight; }, set clientHeight(v) { s.clientHeight = v; },
+    scrollIntoView: () => {},
     addEventListener: (t, fn) => { listeners[id] = fn; },
+    // index.html sets aria-invalid / aria-label through setAttribute; without
+    // this the script throws before any assertion runs.
+    setAttribute: (k, v) => { s['attr:' + k] = String(v); },
+    getAttribute: (k) => (s['attr:' + k] === undefined ? null : s['attr:' + k]),
     insertAdjacentHTML: (_, html) => { s.innerHTML += html; },
     focus: () => {},
     classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
@@ -35,7 +42,7 @@ function el(id) {
   els.set(id, o); return o;
 }
 const calls = [];
-let pollFn = null;
+const intervals = [];
 const ctx = {
   document: {
     getElementById: el,
@@ -45,12 +52,16 @@ const ctx = {
   }, console,
   navigator: { clipboard: { writeText: async () => {} } },
   fetch: async (u, init) => { calls.push({ url: u, method: init?.method || 'GET', body: init?.body }); return fetch(BASE + u, init); },
-  setInterval: (fn) => { pollFn = fn; return 1; },
+  // index.html registers more than one interval (refresh + checkStale); keeping
+  // only the last one made tick() run checkStale, so S never loaded.
+  setInterval: (fn) => { intervals.push(fn); return intervals.length; },
   confirm: () => true,
   // index.html reads ff-lang / theme from localStorage at top level, so the
   // context needs one or the script throws before any assertion runs.
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  setTimeout, clearTimeout, JSON, Math, String, Object, Array, Error, Promise, encodeURIComponent,
+  // api() builds an AbortController per call; without it every api() throws
+  // ReferenceError, refresh()'s catch swallows it, and S stays null.
+  setTimeout, clearTimeout, AbortController, JSON, Math, String, Object, Array, Error, Promise, encodeURIComponent,
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -61,7 +72,7 @@ vm.runInContext(src + `
                     get keyRows(){return keyRows}, set keyRows(v){keyRows=v} };`,
   ctx, { filename: 'index.html<script>' });
 const T = ctx.__t;
-const tick = () => pollFn();
+const tick = async () => { for (const fn of intervals) await fn(); };
 const get = (id) => el(id).value;
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const post = (name, port, extra = {}) => fetch(BASE + '/api/profiles', {
@@ -133,7 +144,8 @@ for (const [tag, name] of [['D3a', "x', alert(1), '"], ['D3b', "O'Brien"], ['D3c
 
 // D7  stale toast
 for (const [label, fn] of [['停止', () => ctx.stopServe()], ['启动 brain', () => ctx.startServe()],
-                           ['删除档案', () => ctx.delProfile()]]) {
+                           // delProfile() only opens the dialog; the delete runs in confirmYes().
+                           ['删除档案', async () => { ctx.delProfile(); await ctx.confirmYes(); }]]) {
   el('toast').textContent = 'STALE';
   await fn();
   // The stale message must be gone; a fresh one for THIS action is correct.
@@ -141,16 +153,24 @@ for (const [label, fn] of [['停止', () => ctx.stopServe()], ['启动 brain', (
     `toast=${JSON.stringify(el('toast').textContent)}`);
 }
 
-// D8  the scroll position must survive the poll's rewrite
-el('log').scrollTop = 999; writes.log = 0;
+// D8  the scroll position must survive the poll's rewrite. Un-pin through the
+// page's own scroll handler, not a flag the test sets: while pinned, render()
+// deliberately sticks to the bottom (web/index.html:675).
+const logEl = el('log');
+logEl.scrollHeight = 5000; logEl.clientHeight = 100; logEl.scrollTop = 999;
+listeners['log']();
+writes.log = 0;
 await tick();
 check('D8 poll preserves #log scroll position', el('log').scrollTop === 999,
   `scrollTop after poll=${el('log').scrollTop} (expected 999)`);
 
 // D10 port
-const portOf = async (v) => { el('port').value = v; calls.length = 0; await ctx.saveProfile();
+// saveProfile reads #sport and sends the lowercase wire key `port`
+// (web/index.html:763); reading .Port or setting #port made all three
+// checks below vacuously true.
+const portOf = async (v) => { el('sport').value = v; calls.length = 0; await ctx.saveProfile();
   const c = calls.find(c => c.url === '/api/profiles');
-  return c ? JSON.parse(c.body).Port : 'REJECTED'; };
+  return c ? JSON.parse(c.body).port : 'REJECTED'; };
 check('D10 empty port is not silently 8765', await portOf('') !== 8765, `Port for ""=${await portOf('')}`);
 check('D10b port 0 is not silently 8765', await portOf('0') !== 8765, `Port for "0"=${await portOf('0')}`);
 // The port moved out of the profile form into the 控制 panel, so save no
@@ -196,8 +216,28 @@ el('startbtn').disabled = false;
 const pr = ctx.startServe(); const d1 = el('startbtn').disabled; await pr;
 check('D17 启动 brain disables its button while pending', d1 === true, `disabled during await=${d1}`);
 el('tasktext').value = 'do a thing';
+// runTask() returns before act() unless the mode is dry-run or a bind is set;
+// without this it never reaches the busy state the check is about.
+el('mode').value = 'dry-run';
 const rr = ctx.runTask(); const d2 = el('tasktext').disabled; await rr;
 check('D17b 运行 disables the task input while pending', d2 === true, `disabled during await=${d2}`);
+
+// D18  the run gate. background/drive/guide with a blank bind denies every
+// action, so 运行 must read as disabled and the bind field as invalid
+// (web/index.html:1015). D17b routes around this gate, so nothing covered it.
+el('mode').value = 'background'; el('priv').value = '';
+listeners['priv']();
+check('D18 blank bind disables 运行 and the queue',
+  el('runbtn').disabled === true && el('queuebtn').disabled === true,
+  `runbtn=${el('runbtn').disabled} queuebtn=${el('queuebtn').disabled} (expected true/true)`);
+check('D18b blank bind marks the bind field invalid',
+  el('priv').getAttribute('aria-invalid') === 'true',
+  `aria-invalid=${el('priv').getAttribute('aria-invalid')} (expected "true")`);
+el('priv').value = 'notepad';
+listeners['priv']();
+check('D18c a bind re-enables 运行 and clears invalid',
+  el('runbtn').disabled === false && el('priv').getAttribute('aria-invalid') === 'false',
+  `runbtn=${el('runbtn').disabled} aria-invalid=${el('priv').getAttribute('aria-invalid')} (expected false/"false")`);
 
 // D4  poll has no try/catch: a dead server must not leave 运行中 on screen
 el('dot').className = 'dot on'; el('status').textContent = '运行中 pid 4242';

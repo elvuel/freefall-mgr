@@ -30,3 +30,21 @@
   变成垃圾候选，改为先 trim、空行跳过再 Base；二是页面上看不到候选，根因是 :7878 跑的是
   F-2 之前的旧二进制（`/api/apps` 返 404、embed 的 HTML 无 datalist），不是代码没生效。
   构建产物统一为 `freefall-mgr.exe`，仓内不再留 `ffmgr.exe`。
+
+## F-3 UI harness 修绿
+
+- **目的**：`.probe` 的 UI harness 自 `b095782` 起就是红的，promote 的 gate 因此形同作废；
+  把它修绿，并顺手堵掉绿里藏的死断言。
+- **方法**：VM 上下文补 `AbortController`（缺它则每次 `api()` 都 ReferenceError，被
+  refresh 的 catch 吞掉，`S` 恒为 null）；`setInterval` 改为收集数组（页面注册了
+  refresh + checkStale 两个，旧桩只留最后一个）；元素桩补 `setAttribute`/`getAttribute`、
+  `scrollHeight`/`clientHeight`、`scrollIntoView`；D8 改为触发页面自己的 scroll 处理器
+  来解除 pin；D17b 先设 `mode=dry-run`（否则 runTask 在 `act()` 前就 return）；D7 删除档案
+  改调 `confirmYes()`；D10 三条改读小写 `port` 且设 `#sport`（原来读 `.Port`、设 `#port`，
+  三条恒真）；补 D18 三条覆盖 `syncRunGate`。产品侧只有一处：`confirmYes` 改为
+  `return act(...)`，让 harness 能 await。
+- **结果与结论**：gate 绿，API 16/16、UI 29/29，exit 0。D10 的值从 undefined 变成
+  9401/9401/99999，断言重新 capable of failing。两个专家会诊过：Frontend Developer
+  判 ship it（`confirmYes` 仅两个调用点，无人依赖返回值）；验收判 ACCEPT 并揪出
+  D10 三条死断言，已修。遗留未修：`refresh` 的 catch 把「服务挂了」和「前端自己报错」
+  混为一谈，超时也只显示「连不上管理程序」。
