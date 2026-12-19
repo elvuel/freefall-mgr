@@ -24,6 +24,11 @@ Flags: `-addr` listen address, `-brain` / `-client` to point at the two
 executables, `-open=false` to skip the browser. Reproduction and structure:
 [REPRODUCE.md](REPRODUCE.md). 中文版：[README.zh.md](README.zh.md).
 
+`-old-gangster` is the old-Mac special case (macOS 13 / x86_64 / Swift 5.8): the
+brain becomes [scripts/dev-brain.sh](scripts/dev-brain.sh), which runs the
+freefall repo's venv, instead of an installed Freefall.app. A normal Mac leaves
+the flag off and picks up the installed app as usual; Windows is unaffected.
+
 ## Two executables, not one
 
 Freefall installs two programs on Windows and they are easy to confuse:

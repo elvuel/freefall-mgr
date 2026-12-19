@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"os/signal"
 	"strconv"
 	"syscall"
@@ -24,6 +25,8 @@ func main() {
 	client := flag.String("client", "", "原生客户端 freefall-windows.exe（留空自动寻找）")
 	open := flag.Bool("open", true, "启动后打开浏览器")
 	watchdog := flag.String("watchdog", "", "看门狗模式：等这个 pid 死，然后杀掉端口上的 brain")
+	oldGangster := flag.Bool("old-gangster", false,
+		"老 Mac 特例（macOS 13 / x86_64 / Swift 5.8）：大脑用仓库 venv 启动器，而非 installed Freefall.app")
 	flag.Parse()
 	if *watchdog != "" {
 		pid, _ := strconv.Atoi(*watchdog)
@@ -35,6 +38,12 @@ func main() {
 	bins := FindBin()
 	if *brain != "" {
 		bins.Brain = *brain
+	} else if *oldGangster {
+		// The old Mac has no installed Freefall.app; the brain is the repo's
+		// venv, launched by the script beside this binary.
+		if exe, err := os.Executable(); err == nil {
+			bins.Brain = filepath.Join(filepath.Dir(exe), "scripts", "dev-brain.sh")
+		}
 	}
 	if *client != "" {
 		bins.Client = *client
