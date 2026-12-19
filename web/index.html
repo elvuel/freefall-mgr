@@ -274,8 +274,9 @@
         <option value="drive">drive</option>
       </select></div>
       <div class="lgrow"><label for="priv"><span data-i18n="privl">绑定 app</span><span class="tip" data-i18n-tip="privt" data-tip="background 只作用于一个绑定的 app；留空则每条操作都被拒">?</span></label>
-      <input id="priv" data-i18n-ph="privph" data-i18n-t="privt" placeholder="绑定 app，如 notepad"
-        title="background 只作用于一个绑定的 app；留空则每条操作都被拒"></div>
+      <input id="priv" list="applist" data-i18n-ph="privph" data-i18n-t="privt" placeholder="绑定 app，如 notepad"
+        title="background 只作用于一个绑定的 app；留空则每条操作都被拒">
+      <datalist id="applist"></datalist></div>
       <div class="lgrow"><label for="mt"><span data-i18n="mtl">轮数</span><span class="tip" data-i18n-tip="mtt" data-tip="这条任务的最大轮数；留空默认 100">?</span></label>
       <input id="mt" type="number" min="1" data-i18n-ph="mtp" data-i18n-t="mtt" placeholder="轮数"
         title="这条任务的最大轮数；留空默认 100"></div>
@@ -978,6 +979,14 @@ async function clearLog() { await act(async () => { await api('/api/log/clear', 
 function closeImports() { $('importwrap').hidden = true; }
 function closeDisclaim() { localStorage.setItem('disclaim', '1'); $('disclaim').hidden = true; }
 if (localStorage.getItem('disclaim')) $('disclaim').hidden = true;
+// Bind picker: offer the processes that own a window instead of a guess.
+async function loadApps() {
+  try {
+    const s = await api('/api/apps', 'GET');
+    $('applist').innerHTML = (s.apps || []).map(n => `<option value="${esc(n)}">`).join('');
+  } catch (e) { /* picker degrades to free text */ }
+}
+loadApps();
 // Focus the destructive button: the dialog is modal, so keyboard and screen
 // reader users land on it instead of on the page behind.
 function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; $('confirmyes').focus(); }

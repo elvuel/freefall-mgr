@@ -17,3 +17,10 @@
 - **方法**：`#disclaim` 置于 body 首位，brass 底深字；× 关闭并写
   `localStorage.disclaim`；中英 i18n；560px 下 × 32px 靶区。
 - **结果与结论**：已 promote 到 public develop（无冲突）；build 过；免责声明顶部高亮、可关闭、localStorage 记忆。
+## F-2 绑定 app 选择器
+
+- **目的**：不让用户盲猜绑定名；给活窗口候选 + 自由文本兜底。
+- **方法**：mgr 加 `GET /api/apps`（windows 走 PowerShell 取有窗进程名，其余走
+  `ps -axo comm=` 取 basename 去重）；`#priv` 加 `list="applist"` datalist，加载时填充；
+  取不到候选时退化为自由文本。仅改 freefall-mgr，不动 freefall 任何仓库。
+- **结果与结论**：mac 上返回 442 个候选；datalist 生效；待 Windows 验证显示名映射。
