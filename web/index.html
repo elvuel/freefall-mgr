@@ -167,6 +167,9 @@
   #importwrap .modal header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
   #importwrap .modal h2{margin:0}
   #importwrap .modal .x{border:1px solid var(--line);background:none;color:var(--ash);border-radius:6px;width:26px;height:26px;line-height:1;cursor:pointer}
+  #confirmwrap{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+  #confirmwrap[hidden]{display:none}
+  #confirmwrap .modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;width:100%;max-width:420px}
   #toast{position:fixed;right:16px;bottom:16px;max-width:420px;padding:10px 14px;border-radius:8px;
          background:var(--toastbg);border:1px solid var(--err);color:var(--err);font-size:13px;display:none}
   .tag{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim);
@@ -340,6 +343,15 @@
       <div id="imports"></div>
     </div>
   </div>
+  <div id="confirmwrap" hidden>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmmsg">
+      <p id="confirmmsg" style="margin:0 0 10px"></p>
+      <div class="actrow" style="margin-top:0;justify-content:flex-end">
+        <button type="button" onclick="closeConfirm()" data-i18n="close">关闭</button>
+        <button type="button" class="danger" onclick="confirmYes()" data-i18n="delconfirm">确认删除</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="notice" id="notice">
@@ -487,7 +499,6 @@ function render() {
     repoSynced = S.freefallRepo || '';
   }
   syncRepoSave();
-  if (cur !== lastCur) { lastCur = cur; delArmed = false; $('delbtn').textContent = t('del'); }
   $('repostate').textContent = (S.freefallRepo
     ? t('repcur') + S.freefallRepo + ' · ' + (S.repoOK ? t('repok') : (S.repoWhy || t('repunver')))
     : t('repcur') + t('repnone') + ' · ' + t('repwill')) + (S.repoFromFlag ? ' · ' + t('repflag') : '');
@@ -609,19 +620,13 @@ async function saveProfile() {
   });
 }
 
-let delArmed = false;
-let lastCur = null;
 async function delProfile() {
   if (!cur) return;
-  // Two-step: the first click arms, the second confirms; the button says so.
-  if (!delArmed) {
-    delArmed = true;
-    $('delbtn').textContent = t('delconfirm');
-    return;
-  }
-  delArmed = false;
-  $('delbtn').textContent = t('del');
-  await act(async () => {
+  openConfirm(t('delconf')(cur));
+}
+function confirmYes() {
+  closeConfirm();
+  act(async () => {
     S = await api('/api/profiles?name=' + encodeURIComponent(cur), 'DELETE');
     cur = null; draft = false;
     ['pname','provider','decider','stt','baseurls','pkey'].forEach(i => $(i).value = '');
@@ -793,6 +798,8 @@ async function setRepo() {
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }
+function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; }
+function closeConfirm() { $('confirmwrap').hidden = true; }
 function closeNotice() { $('notice').hidden = true; }
 
 // Agent 配置 folds itself away; the poll only sets it once, so a manual
@@ -816,7 +823,8 @@ function echoQueue() {
 $('repopath').addEventListener('input', syncRepoSave);
 // 浏览 only exists where the directory picker does.
 document.addEventListener('click', e => { if (e.target.id === 'importwrap') closeImports(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImports(); });
+document.addEventListener('click', e => { if (e.target.id === 'confirmwrap') closeConfirm(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeImports(); closeConfirm(); } });
 
 async function importProviders() {
   // Open first: a failed fetch must still show the window, not swallow the click.
