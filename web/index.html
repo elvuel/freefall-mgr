@@ -843,7 +843,7 @@ async function addImported(i) {
   await act(async () => {
     S = await api('/api/profiles', 'POST', body);
     imports = imports.filter((_, j) => j !== i);
-    importProviders();
+    closeImports();
   });
 }
 
