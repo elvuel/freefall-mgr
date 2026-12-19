@@ -9,7 +9,7 @@ web
 
 ## Users
 
-A single local operator: sitting at the Windows machine running freefall, watching logs
+A single local operator: sitting at the Windows or Mac machine running freefall, watching logs
 while controlling brains and tasks. No remote or multi-user scenario.
 
 ## Product Purpose

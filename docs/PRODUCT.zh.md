@@ -8,7 +8,7 @@ web
 
 ## Users
 
-单人、本机操作者：自己坐在跑 freefall 的 Windows 机器前，边看日志边控脑、控任务。无远程/多用户场景。
+单人、本机操作者：自己坐在跑 freefall 的 Windows 或 Mac 机器前，边看日志边控脑、控任务。无远程/多用户场景。
 
 ## Product Purpose
 

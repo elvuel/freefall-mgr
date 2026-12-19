@@ -9,7 +9,7 @@
 
 English: [README.md](README.md).
 
-> 基于 **freefall 0.2.0 ~ 0.3.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
+> 基于 **freefall 0.2.0 ~ 0.3.0（Windows / macOS）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
 
 Freefall 的本地管理界面：启停多个 brain、切换 agent 配置档案、发一次性任务或连续队列。
 单二进制、无外部依赖、只绑 127.0.0.1。
@@ -26,12 +26,12 @@ go build -o freefall-mgr .    # Windows 上改成 -o freefall-mgr.exe
 
 ## 两个可执行文件，不是一个
 
-Freefall 在 Windows 上装的是两个程序，容易当成一个：
+Freefall 每个平台装两个程序，容易当成一个：
 
-| | 路径 | 是什么 |
-|---|---|---|
-| 大脑 | `<安装目录>/freefall-brain.cmd` | 捆绑的 python 跑 `-m freefall.cli serve`，监听 ws |
-| 客户端 | `<安装目录>/bin/freefall-windows.exe` | 抓屏、读无障碍、注入输入 |
+| | Windows | macOS | 是什么 |
+|---|---|---|---|
+| 大脑 | `<安装目录>/freefall-brain.cmd` | installed Freefall.app，old-gangster 上是仓库 venv | 捆绑的 python 跑 `-m freefall.cli serve`，监听 ws |
+| 客户端 | `<安装目录>/bin/freefall-windows.exe` | `freefall-client`（swift build 产物） | 抓屏、读无障碍、注入输入 |
 
 `freefall-brain.cmd` 自己已经带了 `serve`，所以传参时不要再写 `serve`。客户端不是大脑：它要连一个正在跑的 brain，所以**一次性任务前得先启动 brain**。两个路径都自动寻找，找不到才回退到 PATH。
 

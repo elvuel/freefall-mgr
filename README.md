@@ -7,7 +7,7 @@
 ![stars](https://img.shields.io/github/stars/elvuel/freefall-mgr?style=flat)
 ![last commit](https://img.shields.io/github/last-commit/elvuel/freefall-mgr?style=flat)
 
-> Built on **freefall 0.2.0 ~ 0.3.0 (Windows)**. This is a toy: a way to feel out
+> Built on **freefall 0.2.0 ~ 0.3.0 (Windows / macOS)**. This is a toy: a way to feel out
 > freefall, not a product. May freefall keep getting better.
 > 基于 **freefall 0.2.0 ~ 0.3.0（Windows）**。纯粹是体验 freefall 的玩具工程，不是产品；希望 freefall 越来越好。
 
@@ -41,12 +41,12 @@ troubleshooting): [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Two executables, not one
 
-Freefall installs two programs on Windows and they are easy to confuse:
+Freefall installs two programs per platform and they are easy to confuse:
 
-| | path | what it is |
-|---|---|---|
-| brain | `<install>/freefall-brain.cmd` | bundled python runs `-m freefall.cli serve`, listens on ws |
-| client | `<install>/bin/freefall-windows.exe` | captures screens, reads accessibility, injects input |
+| | Windows | macOS | what it is |
+|---|---|---|---|
+| brain | `<install>/freefall-brain.cmd` | installed Freefall.app, or the repo venv on old-gangster | bundled python runs `-m freefall.cli serve`, listens on ws |
+| client | `<install>/bin/freefall-windows.exe` | `freefall-client` (swift build product) | captures screens, reads accessibility, injects input |
 
 `freefall-brain.cmd` already appends `serve`, so never pass `serve` yourself.
 The client is not the brain: it connects to a running brain, so **a brain must
