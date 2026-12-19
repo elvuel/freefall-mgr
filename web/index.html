@@ -22,21 +22,38 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);
        font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
-  .notice{padding:6px 20px;font-size:12px;color:var(--dim);background:var(--panel);
-          border-bottom:1px solid var(--line);text-align:center}
+  /* 尾行：一句话，可关掉。贴底所以是上边线。 */
+  .notice{display:flex;align-items:center;justify-content:center;gap:8px;
+          padding:6px 20px;font-size:12px;color:var(--dim);background:var(--panel);
+          border-top:1px solid var(--line);text-align:center}
+  .notice[hidden]{display:none}
+  .notice .x{flex:0 0 auto;padding:0 7px;font-size:12px;line-height:1.4;background:none;border:0}
   header{display:flex;align-items:center;gap:12px;padding:12px 20px;flex-wrap:wrap;
          border-bottom:1px solid var(--line);background:var(--panel)}
   header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.02em}
   header h1 b{color:var(--brass);font-weight:600}
+  .grow{flex:1}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
   .dot.on{background:var(--ok)}
   .dot.down{background:var(--err)}
-  .wrap{display:flex;flex-direction:column;gap:14px;padding:16px 20px;max-width:1280px;margin:0 auto}
+  /* 间距尺度：行内 8 / 块 12 / 区块与脑墙内边距 16 / 页面槽 20。 */
+  .wrap{display:flex;flex-direction:column;gap:16px;padding:16px 20px;max-width:1280px;margin:0 auto}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-  .panel h2{font-size:11px;margin:0 0 10px;color:var(--dim);font-weight:600;
+  .panel h2{font-size:11px;margin:0 0 12px;color:var(--dim);font-weight:600;
             text-transform:uppercase;letter-spacing:.12em}
   .panel h2 b{color:var(--brass)}
   .panel h2 button{padding:2px 9px;font-size:11px;text-transform:none;letter-spacing:0}
+  /* 标题行右侧的动作槽：复制/清空、折叠都走这里。 */
+  .h2act{display:flex;align-items:center;gap:8px}
+  .h2act .sp{flex:1}
+  /* 组内小标题：与 h2 同一灰调，但不带黄铜计数。 */
+  .subhead{font-size:11px;margin:12px 0 4px;color:var(--dim);font-weight:600;
+           text-transform:uppercase;letter-spacing:.12em}
+  .subhead:first-child{margin-top:0}
+  /* 按钮行：不再借 .row 的 flex:1，按钮各按内容宽。 */
+  .actrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .actrow>*{flex:0 0 auto}
+  .actrow.right{justify-content:flex-end}
   button{background:var(--panel2);color:var(--text);border:1px solid var(--line2);
          border-radius:7px;padding:6px 12px;cursor:pointer;font:inherit}
   button:hover{border-color:var(--brass-dim);color:var(--brass)}
@@ -55,7 +72,7 @@
   #log::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
   #log::selection{background:var(--brass-dim);color:#fff}
   #log.empty{color:var(--dim);border-style:dashed}
-  label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
   .row{display:flex;gap:8px;align-items:center}
   .row>*{flex:1}
   .muted{color:var(--dim);font-size:12px}
@@ -80,8 +97,16 @@
     #ogbar .oglab{flex:1 1 100%}
   }
 
-  /* 脑墙：第一屏主体 */
+  /* 脑墙：第一屏主体，内边距比别的区块高一档，读作主区。 */
+  #wall{padding:16px}
   #brains{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  /* 墙的启停条：贴墙底，端口 + 启动/停止，左边写着当前档案。 */
+  .wallctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;
+          padding-top:12px;border-top:1px solid var(--line)}
+  .wallctl .who{flex:1 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wallctl label{margin:0;flex:0 0 auto}
+  .wallctl input{width:90px;flex:0 0 90px}
+  .wallctl button{flex:0 0 auto}
   .bcard{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--ok);
          border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
   .bcard.off{border-left-color:var(--dim)}
@@ -95,10 +120,13 @@
   .bcard.slot{border-left-color:var(--line2);border-style:dashed;color:var(--dim);
               font-size:12px;justify-content:center;min-height:74px}
   #log{background:var(--well);border:1px solid var(--line);border-radius:8px;padding:10px;
-       margin:12px 0 0;max-height:300px;overflow:auto;font:12px/1.5 var(--mono);
+       margin:0;max-height:300px;overflow:auto;font:12px/1.5 var(--mono);
        white-space:pre-wrap;word-break:break-word;color:var(--logtext)}
+  /* 日志下的诊断行：二进制路径不进 header，只在这一行露脸。 */
+  .diag{margin-top:8px;font-size:11px}
 
-  /* 发射台 */
+  /* 发射台：第一行是一次运行，运行键钉在右端；第二行是队列，
+     自成一块，按钮跟着它自己的标签走。 */
   .launchrow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
   .launchrow .lgrow{display:flex;flex-direction:column;gap:3px}
   .launchrow .lgrow label{margin:0;font-size:11px}
@@ -109,9 +137,16 @@
   .launchrow .lgrow:nth-child(3){flex:0 0 150px}
   .launchrow .lgrow:nth-child(4),.launchrow .lgrow:nth-child(5){flex:0 0 76px}
   .launchrow .lgrow:nth-child(6){flex:0 0 130px}
-  .launchrow #runbtn{flex:0 0 auto}
+  .launchrow #runbtn{flex:0 0 auto;margin-left:auto}
+  .launchrow #stoprunbtn{flex:0 0 auto}
+  .launchnote{margin:8px 0 0}
+  .qblock{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .qblock .qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .qblock .qhead label{margin:0;flex:1 1 auto}
+  .qblock .qhead button{flex:0 0 auto}
+  .qblock textarea{margin-top:8px}
 
-  .cols{display:grid;grid-template-columns:250px 1fr;gap:14px;align-items:start}
+  .cols{display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start}
   @media (max-width:820px){ .cols{grid-template-columns:1fr} }
   .prof{display:flex;align-items:center;gap:8px;padding:8px;border-radius:7px;cursor:pointer;
         background:none;border:0;width:100%;text-align:left;color:inherit;font:inherit}
@@ -138,19 +173,28 @@
     background:var(--well);color:var(--text);padding:5px 7px;border:1px solid var(--line2);border-radius:5px;
     width:230px;font-size:11px;line-height:1.5;white-space:normal;text-align:left;
     box-shadow:0 2px 8px rgba(0,0,0,.5)}
+
+  /* 手机：header 折两行，任务与运行各占一整行，日志压到 45vh，
+     二进制路径这行让位——它还在 DOM 里，只是不占屏。 */
+  @media (max-width:560px){
+    header .grow{flex-basis:100%}
+    .launchrow .lgrow{flex:1 1 140px}
+    .launchrow .lgrow:nth-child(1){flex:1 1 100%}
+    .launchrow #runbtn{flex:1 1 100%;margin-left:0}
+    .diag{display:none}
+    #log{max-height:45vh}
+  }
 </style>
 </head>
 <body>
-<div class="notice" data-i18n="notice">基于 freefall 0.2.0 ~ 0.3.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。</div>
 <header>
   <h1>Freefall <b data-i18n="brand">机舱</b></h1>
   <span class="dot" id="dot"></span>
   <span class="muted" id="status" role="status" aria-live="polite" data-i18n="notstarted">未启动</span>
-  <span style="flex:1"></span>
+  <span class="grow"></span>
+  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
   <button type="button" id="langbtn" onclick="setLang()" title="中文 / English">中</button>
   <button type="button" id="thembtn" onclick="setTheme()" title="dark / light">◐</button>
-  <span class="tag" id="bin"></span>
-  <label class="tag" title="老 Mac 特例：大脑用仓库 venv 而非 installed app"><input type="checkbox" id="og" onchange="setOldGangster(this.checked)"> old-gangster</label>
 </header>
 <div id="ogbar" hidden>
   <label class="oglab" for="ogrepo" data-i18n="ogrepol">freefall 检出</label>
@@ -160,14 +204,17 @@
 </div>
 
 <div class="wrap">
-  <section class="panel">
+  <section class="panel" id="wall">
     <h2><span data-i18n="wall">脑墙</span> · <b id="braincount">0</b> <span data-i18n="running">在跑</span></h2>
     <div id="brains"></div>
-    <div class="row" style="margin-top:12px;justify-content:flex-end">
-      <button type="button" onclick="copyLog()" style="flex:0 0 auto" data-i18n="copylog">复制</button>
-      <button type="button" onclick="clearLog()" style="flex:0 0 auto" data-i18n="clearlog">清空</button>
+    <div class="wallctl">
+      <span class="subhead who" id="wallprof"></span>
+      <label for="sport"><span data-i18n="sport">serve 端口</span><span class="tip" data-i18n-tip="sportt" data-tip="这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。">?</span></label>
+      <input id="sport" type="number" min="1" max="65535" value="8765"
+        data-i18n-t="sportt" title="这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。">
+      <button type="button" id="startbtn" onclick="startServe()" data-i18n="startbrain">启动 brain</button>
+      <button type="button" id="stopbtn" onclick="stopServe()" data-i18n="stop">停止</button>
     </div>
-    <pre id="log" aria-live="polite" data-i18n="none">（无）</pre>
   </section>
 
   <section class="panel">
@@ -197,28 +244,44 @@
       <button type="button" id="runbtn" class="primary" onclick="runTask()" data-i18n="run">运行</button>
       <button type="button" id="stoprunbtn" onclick="stopRun()" hidden data-i18n="stoprun">停止运行</button>
     </div>
-    <p class="muted" style="margin:8px 0 0" data-i18n="launchnote">不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。</p>
-    <label for="queue" style="margin-top:12px" data-i18n="queuel">连续运行队列（一行一个任务，依次跑）</label>
-    <textarea id="queue" rows="3" placeholder="打开记事本&#10;输入 hello&#10;保存为 C:\tmp\a.txt"
-      title="一行一个任务依次跑；失败行（task stopped / ok=false / bad_command）自动重试至多 3 次。"></textarea>
-    <div class="row" style="margin-top:8px;justify-content:flex-end">
-      <button type="button" id="queuebtn" onclick="runQueue()" style="flex:0 0 auto" data-i18n="queuebtn">连续运行</button>
+    <p class="muted launchnote" data-i18n="launchnote">不勾 background 是 dry-run；勾上必须填绑定 app，且该 app 要在运行前已经开着。</p>
+    <div class="qblock">
+      <div class="qhead">
+        <label for="queue" data-i18n="queuel">连续运行队列（一行一个任务，依次跑）</label>
+        <span class="muted" id="qecho"></span>
+        <button type="button" id="queuebtn" onclick="runQueue()" data-i18n="queuebtn">连续运行</button>
+      </div>
+      <textarea id="queue" rows="3" placeholder="打开记事本&#10;输入 hello&#10;保存为 C:\tmp\a.txt"
+        title="一行一个任务依次跑；失败行（task stopped / ok=false / bad_command）自动重试至多 3 次。"></textarea>
     </div>
+  </section>
+
+  <section class="panel">
+    <h2 class="h2act"><span data-i18n="output">输出</span><span class="sp"></span>
+      <button type="button" onclick="copyLog()" data-i18n="copylog">复制</button>
+      <button type="button" onclick="clearLog()" data-i18n="clearlog">清空</button>
+    </h2>
+    <pre id="log" aria-live="polite" data-i18n="none">（无）</pre>
+    <div class="diag"><span class="tag" id="bin"></span></div>
   </section>
 
   <div class="cols">
     <section class="panel">
       <h2 data-i18n="profiles">档案</h2>
       <div id="profiles" role="listbox" aria-label="档案" data-i18n-al="profiles"></div>
-      <div class="row" style="margin-top:10px">
+      <div class="actrow">
         <button type="button" onclick="newProfile()" data-i18n="new">新建</button>
         <button type="button" onclick="importProviders()" data-i18n="import">导入</button>
       </div>
-      <p class="muted" style="margin-top:10px" data-i18n="keynote">api key 随档案存盘（0600），重启不丢；界面只回显名字。</p>
+      <p class="muted" style="margin:12px 0 0" data-i18n="keynote">api key 随档案存盘（0600），重启不丢；界面只回显名字。</p>
     </section>
 
     <section class="panel">
-      <h2 data-i18n="agent">Agent 配置</h2>
+      <h2 class="h2act"><span data-i18n="agent">Agent 配置</span><span class="sp"></span>
+        <button type="button" id="agentfold" onclick="toggleAgent()">收起</button>
+      </h2>
+      <div id="agentbody" hidden>
+      <div class="subhead" data-i18n="identl">身份</div>
       <label for="pname" data-i18n="pl">档案名</label>
       <input id="pname" autocomplete="off">
       <div class="grid2">
@@ -230,6 +293,9 @@
             <option value="" data-i18n="custom">手填</option>
           </select>
         </div>
+      </div>
+      <div class="subhead" data-i18n="backl">后端</div>
+      <div class="grid2">
         <div><label for="decider"><span data-i18n="dec">Decider</span><span class="tip" data-i18n-tip="dect" data-tip="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;整段 provider spec（含 model）&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。">?</span></label><input id="decider" value="" data-i18n-ph="decph" placeholder="留空 fallback / local / openai:…"
           data-i18n-t="dect" title="安全门后端，回答确认/选择/打分：local 离线正则、openai 调模型、structured:&lt;整段 provider spec（含 model）&gt; 用自家 provider。留空自动 fallback 到 structured:&lt;该档案 provider&gt;。"></div>
         <div><label for="stt"><span data-i18n="stt">STT</span><span class="tip" data-i18n-tip="sttt" data-tip="语音转文字后端；留空用 freefall 默认。">?</span></label><input id="stt" data-i18n-ph="sttph" placeholder="留空用默认"
@@ -241,16 +307,10 @@
       <label for="pkey"><span data-i18n="key">API Key</span><span class="tip" data-i18n-tip="keyt" data-tip="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">?</span></label>
       <input id="pkey" type="password" autocomplete="off" data-i18n-ph="keyph" placeholder="这个 provider 的 key，留空=不设置"
         data-i18n-t="keyt" title="该 provider 的 api key。只存内存、spawn 时注入环境变量；重启管理器要重填。">
-      <div class="row" style="margin-top:12px">
+      <div class="actrow">
         <button type="button" onclick="saveProfile()" data-i18n="save">保存档案</button>
         <button type="button" class="danger" onclick="delProfile()" data-i18n="del">删除档案</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <label for="sport" style="margin:0;flex:0 0 auto"><span data-i18n="sport">serve 端口</span><span class="tip" data-i18n-tip="sportt" data-tip="这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。">?</span></label>
-        <input id="sport" type="number" min="1" max="65535" style="width:90px;flex:0 0 90px" value="8765"
-          data-i18n-t="sportt" title="这个 brain 的 serve 端口；每个脑独立，点选档案时预填其旧端口。">
-        <button type="button" id="startbtn" onclick="startServe()" style="flex:0 0 auto" data-i18n="startbrain">启动 brain</button>
-        <button type="button" id="stopbtn" onclick="stopServe()" style="flex:0 0 auto" data-i18n="stop">停止</button>
       </div>
     </section>
   </div>
@@ -266,6 +326,11 @@
   </div>
 </div>
 
+<div class="notice" id="notice">
+  <span data-i18n="notice">基于 freefall 0.2.0 ~ 0.3.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。</span>
+  <button type="button" class="x" onclick="closeNotice()" aria-label="关闭" data-i18n-al="close">×</button>
+</div>
+
 <div id="toast" role="alert"></div>
 
 <script>
@@ -276,6 +341,7 @@ let cur = null;        // selected profile name, or null when nothing is selecte
 let draft = false;     // true while composing a brand-new profile
 let busy = false;      // a mutation is in flight
 let bridgeDown = false;
+let agentFolded = null; // null until the first state lands, then the user's word wins
 
 const $ = id => document.getElementById(id);
 const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.display = m ? 'block' : 'none'; };
@@ -285,7 +351,8 @@ const toast = m => { const t = $('toast'); t.textContent = m || ''; t.style.disp
 const STR = {
   zh: {
     brand:'机舱', notice:'基于 freefall 0.2.0 ~ 0.3.0（Windows）。纯粹是体验 freefall 的玩具工程，不是产品；祝 freefall 越来越好。', notstarted:'未启动', unreachable:'连不上管理程序', runningword:'运行中',
-    wall:'脑墙', running:'在跑', none:'（无）', launch:'发射台',
+    wall:'脑墙', running:'在跑', none:'（无）', launch:'发射台', output:'输出',
+    fold:'收起', unfold:'展开', identl:'身份', backl:'后端',
     taskph:'例如：打开记事本，写入 hello，保存到桌面',
     modet:'dry-run 只规划不操作；background 绑单 app、不支持修饰键快捷键；guide 只展示不输入；drive 全窗口可发修饰键。',
     privph:'绑定 app，如 notepad', privt:'background 只作用于一个绑定的 app；留空则每条操作都被拒',
@@ -311,7 +378,8 @@ const STR = {
   },
   en: {
     brand:'Cockpit', notice:'Built on freefall 0.2.0 ~ 0.3.0 (Windows). A toy for feeling out freefall, not a product; may freefall keep getting better.', notstarted:'not started', unreachable:'manager unreachable', runningword:'running',
-    wall:'Brain wall', running:'running', none:'(none)', launch:'Launch pad',
+    wall:'Brain wall', running:'running', none:'(none)', launch:'Launch pad', output:'Output',
+    fold:'Collapse', unfold:'Expand', identl:'Identity', backl:'Backend',
     taskph:'e.g. open notepad, type hello, save to desktop',
     modet:'dry-run plans only; background binds one app and refuses modifier shortcuts; guide shows without typing; drive shares all windows and allows modifiers.',
     privph:'bind an app, e.g. notepad', privt:'background acts on one bound app; blank denies every action',
@@ -349,6 +417,7 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-al]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAl)));
   $('langbtn').textContent = LANG === 'zh' ? '中' : 'EN';
   $('thembtn').textContent = THEME === 'dark' ? '◐' : '☀';
+  $('agentfold').textContent = agentFolded ? t('unfold') : t('fold');
 }
 function setLang() { LANG = LANG === 'zh' ? 'en' : 'zh'; localStorage.setItem('ff-lang', LANG); applyI18n(); render(); }
 function setTheme() {
@@ -400,6 +469,13 @@ function render() {
   $('dot').className = 'dot' + (bridgeDown ? ' down' : on ? ' on' : '');
   $('status').textContent = bridgeDown ? t('unreachable') : on ? running.join('、') + ' ' + t('runningword') : t('notstarted');
   $('braincount').textContent = running.length;
+  // The wall's start/stop strip names the profile it acts on, and the queue
+  // block echoes the row-1 settings it inherits instead of hiding them.
+  $('wallprof').textContent = cur || '—';
+  echoQueue();
+  // First paint decides the fold: a live profile means the config is noise,
+  // no profiles means it is the only thing to fill in.
+  if (agentFolded === null) setAgentFold(S.profiles.length ? !!S.active : false);
   $('startbtn').disabled = busy;
   $('stopbtn').disabled = busy;
   $('runbtn').disabled = busy;
@@ -645,6 +721,26 @@ async function setRepo() { await act(async () => { await api('/api/freefall-repo
 async function clearLog() { await act(async () => { await api('/api/log/clear', 'POST', {}); S = await api('/api/state', 'GET'); }); }
 
 function closeImports() { $('importwrap').hidden = true; }
+function closeNotice() { $('notice').hidden = true; }
+
+// Agent 配置 folds itself away; the poll only sets it once, so a manual
+// 收起/展开 survives every refresh.
+function setAgentFold(v) {
+  agentFolded = v;
+  $('agentbody').hidden = v;
+  $('agentfold').textContent = v ? t('unfold') : t('fold');
+}
+function toggleAgent() { setAgentFold(!agentFolded); }
+
+// The queue inherits row 1's mode/bind/turns/secs; say so out loud rather than
+// leaving the second block looking independent.
+function echoQueue() {
+  const qm = $('mode').value;
+  $('qecho').textContent = [qm, qm === 'dry-run' ? '—' : ($('priv').value.trim() || '—'),
+    $('mt').value.trim() || '100', $('secs').value.trim() || '90'].join(' · ');
+}
+// Live while the user types, not only on the 2s poll.
+['mode', 'priv', 'mt', 'secs'].forEach(i => $(i).addEventListener('input', echoQueue));
 document.addEventListener('click', e => { if (e.target.id === 'importwrap') closeImports(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImports(); });
 
