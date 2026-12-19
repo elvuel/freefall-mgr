@@ -395,7 +395,7 @@ const STR = {
     logrun:'(运行)', logexit:'(退出', notready:'brain 未在 20 秒内就绪，看输出',
     namereq:'档案名不能为空', delconf:n=>`删除档案「${n}」？密钥会一起丢。`,
     taskreq:'任务文本不能为空', queueempty:'队列为空', queuedone:'队列跑完',
-    retry:(t,n)=>`「${t}」第 ${n} 次没跑干净，重试`, add:'加入', noimp:'没扫到可导入的 provider。',
+    retry:(t,n)=>`「${t}」第 ${n} 次没跑干净，重试`, add:'加入', addsel:'加入选中', noimp:'没扫到可导入的 provider。',
   },
   en: {
     brand:'Cockpit', notice:'Built on freefall 0.2.0 ~ 0.3.0 (Windows). A toy for feeling out freefall, not a product; may freefall keep getting better.', notstarted:'not started', unreachable:'manager unreachable', runningword:'running',
@@ -426,7 +426,7 @@ const STR = {
     logrun:'(running)', logexit:'(exited', notready:'brain not ready in 20s, see output',
     namereq:'profile name required', delconf:n=>`Delete profile “${n}”? its keys go too.`,
     taskreq:'task text required', queueempty:'queue empty', queuedone:'queue done',
-    retry:(t,n)=>`“${t}” attempt ${n} did not land clean, retrying`, add:'Add', noimp:'Nothing importable found.',
+    retry:(t,n)=>`“${t}” attempt ${n} did not land clean, retrying`, add:'Add', addsel:'Add selected', noimp:'Nothing importable found.',
   },
 };
 let LANG = localStorage.getItem('ff-lang') || 'zh';
@@ -824,25 +824,42 @@ async function importProviders() {
   $('importwrap').hidden = false;
   $('imports').innerHTML = imports.length
     ? imports.map((im, i) => `<div class="row" style="margin-bottom:4px">
+        <input type="checkbox" class="impck" data-i="${i}" aria-label="${esc(im.source)}">
         <span class="muted" style="flex:1">${esc(im.source)} · ${esc(im.vendor)}:${esc(im.model)}${im.base_url ? ' · ' + esc(im.base_url) : ''}</span>
         <button type="button" style="flex:0 0 auto" onclick="addImported(${i})">${esc(t('add'))}</button>
       </div>`).join('')
+      + `<div class="actrow" style="margin-top:8px"><button type="button" onclick="addSelected()">${esc(t('addsel'))}</button></div>`
     : `<p class="muted">${esc(t('noimp'))}</p>`;
 }
 
 // Turn one candidate into a profile: name from the source, provider from
 // vendor:model, base url under the vendor, and the key in one go.
-async function addImported(i) {
-  const im = imports[i];
-  if (!im) return;
+function profileBody(im) {
   const name = im.source.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'imported';
   const prov = im.vendor + (im.model ? ':' + im.model : '');
   const body = {name, provider: prov, decider: 'local', port: 8765};
   if (im.base_url) body.base_url = im.base_url;
   if (im.key) body.key = im.key;
+  return body;
+}
+async function addImported(i) {
+  const im = imports[i];
+  if (!im) return;
   await act(async () => {
-    S = await api('/api/profiles', 'POST', body);
+    S = await api('/api/profiles', 'POST', profileBody(im));
     imports = imports.filter((_, j) => j !== i);
+    closeImports();
+  });
+}
+// Batch: every checked row becomes a profile, then the window closes.
+async function addSelected() {
+  const idx = [...document.querySelectorAll('#imports .impck:checked')].map(c => +c.dataset.i);
+  if (!idx.length) return;
+  await act(async () => {
+    for (const i of idx) {
+      const im = imports[i];
+      if (im) S = await api('/api/profiles', 'POST', profileBody(im));
+    }
     closeImports();
   });
 }
