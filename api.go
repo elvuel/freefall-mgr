@@ -389,8 +389,14 @@ func (m *Manager) handleApps(w http.ResponseWriter, r *http.Request) {
 	seen := map[string]bool{}
 	var apps []string
 	for _, line := range strings.Split(string(out), "\n") {
-		name := strings.TrimSpace(filepath.Base(strings.TrimSpace(line)))
-		if name == "" || seen[name] {
+		line = strings.TrimSpace(line)
+		// Skip before Base: filepath.Base("") is ".", which would show up
+		// as a junk candidate from the trailing newline of every output.
+		if line == "" {
+			continue
+		}
+		name := filepath.Base(line)
+		if seen[name] {
 			continue
 		}
 		seen[name] = true
