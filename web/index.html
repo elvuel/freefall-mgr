@@ -192,6 +192,7 @@
   /* 手机：header 折两行，任务与运行各占一整行，日志压到 45vh，
      二进制路径这行让位——它还在 DOM 里，只是不占屏。 */
   @media (max-width:560px){
+    #agentfold{min-height:32px}
     header .grow{flex-basis:100%}
     .launchrow .lgrow{flex:1 1 140px}
     .launchrow .lgrow:nth-child(1){flex:1 1 100%}
@@ -282,7 +283,7 @@
     <h2 class="h2act"><span data-i18n="output">输出</span><span class="sp"></span>
       <button type="button" id="jumpbtn" onclick="jumpLog()" hidden data-i18n="jumplog">跳到最新</button>
       <button type="button" onclick="copyLog()" data-i18n="copylog">复制</button>
-      <button type="button" onclick="clearLog()" data-i18n="clearlog">清空</button>
+      <button type="button" id="clearlog" onclick="clearLog()" data-i18n="clearlog">清空</button>
     </h2>
     <pre id="log" tabindex="0" data-i18n="none" data-i18n-al="logal">（无）</pre>
     <div class="diag"><span class="tag" id="bin"></span></div>
@@ -598,6 +599,8 @@ function render() {
   $('delbtn').disabled = busy || !cur;
   $('repodefault').disabled = busy;
   $('importbtn').disabled = busy;
+  $('stoprunbtn').disabled = busy;
+  $('clearlog').disabled = busy;
   syncRunGate();
   const lastrun = (S.runs || [])[(S.runs || []).length - 1];
   $('stoprunbtn').hidden = !(lastrun && lastrun.running);
@@ -720,7 +723,8 @@ async function saveProfile() {
     S = await api('/api/profiles', 'POST',
       {name, provider: $('provider').value.trim(), decider: $('decider').value.trim(),
        stt: $('stt').value.trim(), base_url: $('baseurls').value.trim(),
-       port: parseInt($('sport').value, 10) || 0,
+       // A blanked field must not silently reset the stored port to 8765.
+       port: parseInt($('sport').value, 10) || ((S.profiles.find(p => p.name === cur) || {}).port || 0),
        key: $('pkey').value});
     cur = name; draft = false;
   });
