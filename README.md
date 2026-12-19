@@ -32,7 +32,8 @@ the flag off and picks up the installed app as usual; Windows is unaffected.
 `-freefall-repo <path>` says where that checkout lives; the launcher reads
 `FREEFALL_VENV`, then `FREEFALL_REPO`, then `$HOME/projects/freefall`. Point it
 at any clone of `elvuel/freefall` (branch `og`) when it is not in the default
-place.
+place. Why the branch and the whole old-Mac effort exists:
+[docs/og-branch-old-mac.md](docs/og-branch-old-mac.md).
 
 ## Two executables, not one
 
