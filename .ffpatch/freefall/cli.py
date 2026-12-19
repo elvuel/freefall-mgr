@@ -1556,6 +1556,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="the app's model choice: used unless the config file or the environment sets provider",
     )
     serve.add_argument("--stt-language", metavar="CODE", help=STT_LANGUAGE_HELP)
+    serve.add_argument(
+        "--drive",
+        action="store_true",
+        help="let clients other than the app that started this brain ask for Drive (real mouse and "
+        "keyboard); without it their --drive-consent is refused and the session closes",
+    )
     serve.add_argument("--runs-dir", help="write a JSONL timing log per app session here (local only)")
     serve.add_argument("--pointer", help="pointer lane for `point` lines: dexter or dexter:ws://host:port/ws")
     serve.add_argument(
@@ -1809,6 +1815,8 @@ def cmd_serve(args):
     cfg = _config_from_args(args)
     if getattr(args, "runs_dir", None):
         cfg.log_sessions = True
+    if getattr(args, "drive", False):
+        cfg.drive_allowed = True
     if getattr(args, "only_named_hosted", False):
         from .safety.egress import keep_unnamed_local
 

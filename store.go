@@ -68,6 +68,9 @@ type Store struct {
 	// FreefallRepo is the global old-gangster checkout path; empty means the
 	// launcher's $HOME/projects/freefall default.
 	FreefallRepo string `json:"freefallRepo,omitempty"`
+	// Aliases maps a name the operator types to the app's display name, which
+	// stays the binding key. Persisted with the rest of the store (0600).
+	Aliases map[string]string `json:"aliases,omitempty"`
 }
 
 type Manager struct {

@@ -429,7 +429,12 @@ class Session:
             future.set_result(value)
 
     def validate_mode(self, mode):
-        if mode not in MODES or mode not in self.modes:
+        if mode not in MODES:
+            raise ValueError("mode unavailable on this client")
+        # Only gate on the declared list when the client actually sent one: the
+        # Swift client sends none, and gating on the empty intersection would
+        # refuse every drive run with "mode unavailable on this client".
+        if self.modes_declared and mode not in self.modes:
             raise ValueError("mode unavailable on this client")
         if mode == "drive" and not self.consent:
             raise ValueError("drive requires explicit app consent")
@@ -454,6 +459,9 @@ class Session:
         ):
             raise ValueError("invalid display")
         self.modes = MODES.intersection(modes) | {"dry-run"}
+        # The Swift client never sends `modes`, so an empty list means "the
+        # client did not declare", not "the client allows only dry-run".
+        self.modes_declared = bool(modes)
         self.consent = self.drive_consent(data.get("drive_consent"))
         self.mode = data.get("mode", "dry-run")
         self.validate_mode(self.mode)

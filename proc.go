@@ -30,7 +30,7 @@ type Proc struct {
 	port int
 	// prof is the profile this brain was started from, so a bare name can
 	// still find it after the handle-keyed map stopped holding names.
-	prof  string
+	prof   string
 	label  string
 	lines  []string
 	done   chan struct{}
@@ -127,6 +127,11 @@ func (m *Manager) StartServe(p Profile, cfgPath string) (*Proc, error) {
 	// and its own port, so the map is keyed by handle, not profile name.
 	// freefall-brain.cmd already appends `serve`, so only its flags go here.
 	args := []string{"--port", fmt.Sprint(p.Port)}
+	// The brain refuses Drive from any client it did not start itself: without
+	// --drive the client's --drive-consent is refused and the session closes at
+	// once, which the client sees as a dead socket. mgr's client is always such
+	// a client, so every drive run needs this.
+	args = append(args, "--drive")
 	if p.Provider != "" {
 		args = append(args, "--provider", p.Provider)
 	}

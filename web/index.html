@@ -159,8 +159,24 @@
   .launchrow .lgrow:nth-of-type(2){flex:0 0 120px}
   .launchrow .lgrow:nth-of-type(3){flex:0 0 150px}
   .launchrow #apprefresh{flex:0 0 auto}
-  .launchrow .lgrow:nth-of-type(4),.launchrow .lgrow:nth-of-type(5){flex:0 0 76px}
-  .launchrow .lgrow:nth-of-type(6){flex:0 0 130px}
+  /* F-5's .bindrow is a div sibling of the .lgrow columns, so it takes an
+     nth-of-type slot of its own: the three columns after it are 5, 6 and 7. */
+  .launchrow .lgrow:nth-of-type(5),.launchrow .lgrow:nth-of-type(6){flex:0 0 76px}
+  .launchrow .lgrow:nth-of-type(7){flex:0 0 130px}
+  /* 绑定行：等级徽章 → 别名 → 启动 → 记住的药丸。整行独占一行，不换行到上一行。 */
+  .bindrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1 1 100%}
+  .bindrow label{margin:0;flex:0 0 auto}
+  .bindrow .tag,.bindrow .tip{flex:0 0 auto}
+  .bindrow #alias{flex:1 1 160px;min-width:0}
+  .bindrow #aliasbtn,.bindrow #applaunch{flex:0 0 auto}
+  /* 启动中 is one character wider than 启动; the min-width keeps the row from
+     shifting under the finger between states. */
+  .bindrow #applaunch{min-width:82px}
+  .bindrow #applaunch.done{color:var(--ok)}
+  .bindrow #applaunch.late{color:var(--err);border-color:var(--err)}
+  .bindrow .pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .bindrow .pills[hidden]{display:none}
+  .bindrow .pills button{flex:0 0 auto;padding:3px 10px;font-size:12px}
   .launchrow #runbtn{flex:0 0 auto;margin-left:auto}
   .launchrow #stoprunbtn{flex:0 0 auto}
   .launchnote{margin:8px 0 0}
@@ -223,6 +239,10 @@
     .tip:hover::after,.tip.on::after{left:34px}
     .tip.r:hover::after,.tip.r.on::after{left:auto;right:34px}
     .bcard button{min-height:32px;padding:6px 12px;font-size:13px}
+    /* 手机：别名独占一行，徽章与启动落到下一行，药丸各占 32px 靶区。 */
+    .bindrow #alias{flex:1 1 100%}
+    .bindrow #applaunch{min-height:32px}
+    .bindrow .pills button{min-height:32px}
     #importwrap .modal .x{width:32px;height:32px;font-size:16px}
     .notice .x{min-height:32px;padding:0 12px;font-size:14px}
     #jumpbtn{min-height:32px}
@@ -280,8 +300,18 @@
       <input id="priv" list="applist" data-i18n-ph="privph" data-i18n-t="privt" placeholder="绑定 app，如 notepad"
         title="background 只作用于一个绑定的 app；留空则每条操作都被拒">
       <datalist id="applist"></datalist></div>
+      <div class="bindrow">
+        <span class="tag" id="apptier" hidden></span><span class="tip" id="apptiert" data-i18n-tip="tiert" data-tip="这个 app 能被 freefall 驱动到哪一层：仅窗口=有窗口，仅辅助功能=没有窗口、只能读辅助树。" hidden>?</span>
+        <label for="alias" data-i18n="aliasl">别名</label>
+        <input id="alias" autocomplete="off" data-i18n-ph="aliasph" placeholder="给当前绑定 app 起个短名"
+          title="给当前绑定 app 起个短名；别名只用来选，绑定名还是 app 本名">
+        <button type="button" id="aliasbtn" onclick="saveAlias()" data-i18n="aliasrem">记住</button>
+        <button type="button" id="applaunch" onclick="launchApp()" data-i18n="start">启动</button>
+        <span class="pills" id="apppills" hidden></span>
+      </div>
       <button type="button" id="apprefresh" data-i18n="appr" data-i18n-t="apprt"
-        title="重新读取当前有窗口的进程">刷新候选</button>
+        title="重读可绑定的 app：已安装的加正在运行且有窗的">刷新候选</button>
+      <span class="muted" id="appcount"></span>
       <div class="lgrow"><label for="mt"><span data-i18n="mtl">轮数</span><span class="tip" data-i18n-tip="mtt" data-tip="这条任务的最大轮数；留空默认 100">?</span></label>
       <input id="mt" type="number" min="1" data-i18n-ph="mtp" data-i18n-t="mtt" placeholder="轮数"
         title="这条任务的最大轮数；留空默认 100"></div>
@@ -450,8 +480,15 @@ const STR = {
     taskph:'例如：打开记事本，写入 hello，保存到桌面',
     modet:'dry-run 只规划不操作；background 绑单 app、不支持修饰键快捷键；guide 只展示不输入；drive 全窗口可发修饰键。',
     privph:'绑定 app，如 notepad', privt:'background 只作用于一个绑定的 app；留空则每条操作都被拒',
-    appr:'刷新候选', apprt:'候选是加载时的快照；新开的 app 要点这里重读有窗口的进程',
+    appr:'刷新候选', apprt:'候选 = 已安装的 app 加正在运行且有窗的；运行只是标注，不是过滤',
     aprempty:'一个候选都没有 — 先打开那个 app', apprload:'候选列表没读到 — 管理程序可能没起',
+    tierax:'仅辅助功能', tiervi:'仅窗口',
+    tiert:'这个 app 能被 freefall 驱动到哪一层：仅窗口=有窗口；仅辅助功能=没有窗口，只能读辅助树。',
+    aliasl:'别名', aliasph:'给当前绑定 app 起个短名', aliasrem:'记住',
+    applbusy:'启动中', appldone:'已启动', appllate:'未响应',
+    applnone:'绑定 app 还是空的 — 先填一个 app 名', applfail:'启动失败',
+    applslow:'启动了，但没在预算内看到它的窗口', applaempt:'别名不能为空',
+    aliasdup:'这个别名已经给了别的 app',
     mtp:'轮数', mtt:'这条任务的最大轮数；留空默认 100', secp:'秒', sect:'客户端等任务结束的预算秒数；留空默认 90。超时只会打印 timed out，任务其实还在 brain 里', braint:'这条任务交给哪个 brain；空=当前档案',
     run:'运行', taskl:'任务', model:'模式', privl:'绑定 app', mtl:'轮数', secl:'秒', brainl:'brain',
     launchnote:'模式选 background 必须填绑定 app，且该 app 要在运行前已经开着；dry-run 只规划不操作。',
@@ -489,8 +526,15 @@ const STR = {
     taskph:'e.g. open notepad, type hello, save to desktop',
     modet:'dry-run plans only; background binds one app and refuses modifier shortcuts; guide shows without typing; drive shares all windows and allows modifiers.',
     privph:'bind an app, e.g. notepad', privt:'background acts on one bound app; blank denies every action',
-    appr:'Reload candidates', apprt:'the list is a snapshot from load; press here to re-read the processes that own a window',
+    appr:'Reload candidates', apprt:'candidates = installed apps plus the ones running with a window; running is an annotation, not a filter',
     aprempty:'no candidates at all — open the app first', apprload:'could not read the candidate list — the manager may be down',
+    tierax:'ax only', tiervi:'window',
+    tiert:'how far freefall can drive this app: window means it owns one; ax only means no window, just the accessibility tree.',
+    aliasl:'Alias', aliasph:'a short name for the bound app', aliasrem:'Remember',
+    applbusy:'Launching', appldone:'Launched', appllate:'No answer',
+    applnone:'the bind is empty — name an app first', applfail:'launch failed',
+    applslow:'it started, but no window showed up in time', applaempt:'alias cannot be empty',
+    aliasdup:'that alias already belongs to another app',
     mtp:'turns', mtt:'max turns for this task; blank defaults to 100', secp:'secs', sect:'client budget in seconds waiting for the task; blank defaults to 90. a timeout only prints timed out; the task keeps running in the brain', braint:'which brain takes this task; blank = current profile',
     run:'Run', taskl:'Task', model:'Mode', privl:'Bind app', mtl:'Turns', secl:'Secs', brainl:'Brain',
     launchnote:'background needs a bound app that is already open; dry-run only plans.',
@@ -643,6 +687,11 @@ function render() {
   // The picker refresh is its own in-flight guard; render() must not reopen it
   // mid-fetch or the 2s poll would re-enable it under a pending request.
   $('apprefresh').disabled = busy || appsBusy;
+  // The launch has its own in-flight flag: it outlives act() and must not be
+  // re-enabled by the 2s poll while the window poll is still running.
+  $('applaunch').disabled = busy || launchBusy;
+  $('aliasbtn').disabled = busy;
+  syncApplaunch();
   $('clearlog').disabled = busy;
   syncRunGate();
   const lastrun = (S.runs || [])[(S.runs || []).length - 1];
@@ -904,6 +953,22 @@ async function runQueue() {
   }
 }
 
+// The badge and the launch button both read state that the poll does not own,
+// so they are written here rather than in their own handlers: one place decides
+// what the row looks like.
+function syncApplaunch() {
+  const tier = appTier && appTier !== 'none' ? appTier : null;
+  $('apptier').hidden = !tier;
+  $('apptiert').hidden = !tier;
+  if (tier) $('apptier').textContent = tier === 'ax-only' ? t('tierax') : t('tiervi');
+  const b = $('applaunch');
+  b.textContent = launchState === 'launching' ? t('applbusy')
+    : launchState === 'done' ? t('appldone')
+    : launchState === 'late' ? t('appllate') : t('start');
+  b.setAttribute('aria-busy', launchState === 'launching' ? 'true' : 'false');
+  b.className = launchState === 'done' ? 'done' : launchState === 'late' ? 'late' : '';
+}
+
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // Vendor presets mirroring freefall's VENDORS table, so the common cases are a
@@ -1003,9 +1068,10 @@ async function loadApps(manual) {
   try {
     const s = await api('/api/apps', 'GET');
     const apps = s.apps || [];
-    $('applist').innerHTML = apps.map(n => `<option value="${esc(n)}">`).join('');
-    // The toast is the error surface, so a success count stays out of it; only
-    // the empty case speaks, and it carries the next step.
+    fillApplist(apps, s.running);
+    // Focusing the input does not open a datalist popup, so the read reports
+    // itself beside the button: how many candidates and when the read ran.
+    $('appcount').textContent = apps.length + ' · ' + new Date().toTimeString().slice(0, 5);
     if (manual && !apps.length) toast(t('aprempty'));
   } catch (e) {
     // A network failure is a raw English TypeError; the page already has a word
@@ -1020,6 +1086,114 @@ async function loadApps(manual) {
 const arb = $('apprefresh');
 if (arb) arb.addEventListener('click', () => loadApps(true));
 loadApps();
+
+// --- F-5 绑定行：等级徽章、别名、启动、记住的药丸 -------------------------
+// The datalist carries two kinds of option: the app's real display name, and
+// an alias whose *value* is that display name, so picking the alias still binds
+// the real name.
+let appNames = [];
+let aliases = {};
+let appTier = null;      // tier of whatever is in #priv right now
+let launchBusy = false;
+let launchState = 'idle'; // idle | launching | done | late
+let tierTimer = 0;
+const LAUNCH_KEY = 'ff-launched';
+
+function fillApplist(apps, running) {
+  appNames = apps;
+  const run = new Set(running || []);
+  const opts = apps.map(n => `<option value="${esc(n)}"${run.has(n) ? ' label=' + esc(t('runningword')) : ''}>`);
+  for (const [a, disp] of Object.entries(aliases)) opts.push(`<option value="${esc(disp)}">${esc(a)}</option>`);
+  $('applist').innerHTML = opts.join('');
+  renderPills();
+}
+
+function readLaunched() {
+  try { return JSON.parse(localStorage.getItem(LAUNCH_KEY) || '[]'); } catch (_) { return []; }
+}
+let launched = readLaunched();
+
+// The badge is a claim about the app in the field, so it follows the field:
+// debounced, because every keystroke would otherwise cost a resolve round trip.
+function syncTier() {
+  clearTimeout(tierTimer);
+  tierTimer = setTimeout(async () => {
+    const name = $('priv').value.trim();
+    if (!name) { appTier = null; render(); return; }
+    try {
+      const r = await api('/api/apps/resolve?name=' + encodeURIComponent(name), 'GET');
+      appTier = r && r.tier ? r.tier : null;
+    } catch (_) { appTier = null; }
+    render();
+  }, 250);
+}
+
+async function loadAliases() {
+  try {
+    const s = await api('/api/apps/table', 'GET');
+    aliases = s.aliases || {};
+    fillApplist(appNames);
+  } catch (_) { /* the picker still works without aliases */ }
+}
+loadAliases();
+
+function saveAlias() {
+  const alias = $('alias').value.trim();
+  const disp = $('priv').value.trim();
+  if (!disp) { toast(t('applnone')); return; }
+  if (!alias) { toast(t('applaempt')); return; }
+  if (aliases[alias] && aliases[alias] !== disp) { toast(t('aliasdup')); return; }
+  aliases[alias] = disp;
+  fillApplist(appNames);
+  // Best effort on the server too: the alias then survives a different browser.
+  api('/api/apps/alias', 'POST', {alias, name: disp}).catch(() => {});
+}
+
+function rememberLaunch(name) {
+  launched = [name].concat(launched.filter(n => n !== name)).slice(0, 3);
+  try { localStorage.setItem(LAUNCH_KEY, JSON.stringify(launched)); } catch (_) { /* private mode */ }
+  renderPills();
+}
+
+// Remembered apps are one click from the field they bind; the row exists only
+// while there is something to remember.
+function renderPills() {
+  const box = $('apppills');
+  box.hidden = !launched.length;
+  box.innerHTML = launched.map(n =>
+    `<button type="button" data-app="${esc(n)}">${esc(aliases[n] || n)}</button>`).join('');
+}
+$('apppills').addEventListener('click', e => {
+  const b = e.target.closest('button[data-app]');
+  if (!b) return;
+  $('priv').value = b.dataset.app;
+  syncTier(); syncRunGate();
+});
+
+async function launchApp() {
+  if (launchBusy) return;
+  const name = $('priv').value.trim();
+  if (!name) { toast(t('applnone')); return; }
+  launchBusy = true; launchState = 'launching'; render();
+  try {
+    const r = await api('/api/apps/launch', 'POST', {name});
+    if (r && r.ready) {
+      launchState = 'done';
+      if (r.display) { $('priv').value = r.display; syncTier(); }
+      rememberLaunch(r.display || name);
+    } else {
+      // Not an error: it started, it just never showed a window.
+      launchState = 'late';
+      toast((r && r.why) || t('applslow'));
+    }
+  } catch (e) {
+    launchState = 'idle';
+    toast((e && e.message) || t('applfail'));
+  } finally {
+    launchBusy = false; render();
+  }
+}
+$('priv').addEventListener('input', syncTier);
 // Focus the destructive button: the dialog is modal, so keyboard and screen
 // reader users land on it instead of on the page behind.
 function openConfirm(msg) { $('confirmmsg').textContent = msg; $('confirmwrap').hidden = false; $('confirmyes').focus(); }

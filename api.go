@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -155,6 +157,13 @@ func (m *Manager) handleProfiles(w http.ResponseWriter, r *http.Request) {
 	p.Name = strings.TrimSpace(p.Name)
 	if p.Name == "" {
 		fail(w, 400, "档案名不能为空")
+		return
+	}
+	// 0 means "unset" and Upsert fills the documented 8765; anything else has to
+	// be a real port. Without this an out-of-range value goes straight to disk
+	// and the 控制 panel then prefills it as if it were the profile's port.
+	if p.Port != 0 && (p.Port < 1 || p.Port > 65535) {
+		fail(w, 400, fmt.Sprintf("serve 端口 %d 不是合法端口（1–65535），换一个空闲端口或留空用默认 8765", p.Port))
 		return
 	}
 	if err := m.Upsert(p); err != nil {
@@ -344,6 +353,13 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 				// brain was started from, which lives on pr.prof.
 				q, i := m.find(pr.prof)
 				p, ok = q, i >= 0
+				// The run dials p.Port, and the profile's port is only where the
+				// brain was *meant* to listen: a brain started on another port
+				// (or an orphan on the profile's) would be missed. Dial the brain
+				// that was actually picked.
+				if ok {
+					p.Port = pr.port
+				}
 				break
 			}
 		}
@@ -371,23 +387,33 @@ func (m *Manager) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{"ok": true, "proc": view(pr)})
 }
-// handleApps lists candidate bind names: the processes that currently own a
-// window, so the UI can offer a picker instead of making the operator guess.
+// sysHosts own a window but are not apps; offering them makes the picker read
+// as noise and they 404 on resolve.
+var sysHosts = map[string]bool{
+	"TextInputHost": true, "SearchHost": true, "ShellExperienceHost": true,
+	"ApplicationFrameHost": true, "LockApp": true, "StartMenuExperienceHost": true,
+}
+
+// handleApps lists candidate bind names: the installed table plus whatever is
+// running with a window. Running is an annotation, never a filter, so a closed
+// app stays bindable and a titled window that MainWindowTitle drops (explorer,
+// tray apps) still shows through the table.
 func (m *Manager) handleApps(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("powershell", "-NoProfile", "-Command",
-			"Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -ExpandProperty Name | Sort-Object -Unique")
+		cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command",
+			"[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -ExpandProperty Name | Sort-Object -Unique")
 	} else {
-		cmd = exec.Command("ps", "-axo", "comm=")
+		cmd = exec.CommandContext(ctx, "ps", "-axo", "comm=")
 	}
 	out, err := cmd.Output()
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	seen := map[string]bool{}
-	var apps []string
+	running := map[string]bool{}
 	for _, line := range strings.Split(string(out), "\n") {
 		line = strings.TrimSpace(line)
 		// Skip before Base: filepath.Base("") is ".", which would show up
@@ -395,12 +421,36 @@ func (m *Manager) handleApps(w http.ResponseWriter, r *http.Request) {
 		if line == "" {
 			continue
 		}
+		// On macOS a bare comm is every process on the box, not an app; only
+		// bundle executables qualify.
+		if runtime.GOOS != "windows" && !strings.Contains(line, ".app/") {
+			continue
+		}
 		name := filepath.Base(line)
+		if name == "" || sysHosts[name] || running[name] {
+			continue
+		}
+		running[name] = true
+	}
+	seen := map[string]bool{}
+	var apps []string
+	for _, e := range ScanApps().Apps {
+		if e.Display == "" || seen[e.Display] {
+			continue
+		}
+		seen[e.Display] = true
+		apps = append(apps, e.Display)
+	}
+	var run []string
+	for name := range running {
 		if seen[name] {
 			continue
 		}
 		seen[name] = true
 		apps = append(apps, name)
+		run = append(run, name)
 	}
-	writeJSON(w, map[string][]string{"apps": apps})
+	sort.Strings(apps)
+	sort.Strings(run)
+	writeJSON(w, map[string]any{"apps": apps, "running": run})
 }

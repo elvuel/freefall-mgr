@@ -51,7 +51,7 @@ const ctx = {
     querySelectorAll: () => [],
   }, console,
   navigator: { clipboard: { writeText: async () => {} } },
-  fetch: async (u, init) => { calls.push({ url: u, method: init?.method || 'GET', body: init?.body }); return fetch(BASE + u, init); },
+  fetch: async (u, init) => { const res = await fetch(BASE + u, init); calls.push({ url: u, method: init?.method || 'GET', body: init?.body, status: res.status }); return res; },
   // index.html registers more than one interval (refresh + checkStale); keeping
   // only the last one made tick() run checkStale, so S never loaded.
   setInterval: (fn) => { intervals.push(fn); return intervals.length; },
@@ -61,7 +61,7 @@ const ctx = {
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   // api() builds an AbortController per call; without it every api() throws
   // ReferenceError, refresh()'s catch swallows it, and S stays null.
-  setTimeout, clearTimeout, AbortController, JSON, Math, String, Object, Array, Error, Promise, encodeURIComponent,
+  setTimeout, clearTimeout, AbortController, Set, Date, JSON, Math, String, Object, Array, Error, Promise, encodeURIComponent,
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -173,10 +173,13 @@ const portOf = async (v) => { el('sport').value = v; calls.length = 0; await ctx
   return c ? JSON.parse(c.body).port : 'REJECTED'; };
 check('D10 empty port is not silently 8765', await portOf('') !== 8765, `Port for ""=${await portOf('')}`);
 check('D10b port 0 is not silently 8765', await portOf('0') !== 8765, `Port for "0"=${await portOf('0')}`);
-// The port moved out of the profile form into the 控制 panel, so save no
-// longer rejects an out-of-range sport; it is validated at serve start.
+// An out-of-range port must not reach the store: 99999 is not a port, and a
+// stored one is prefilled by the 控制 panel as if it were the profile's port.
 check('D10c out-of-range sport does not block save', await portOf('99999') !== 'REJECTED',
-  `Port for "99999"=${await portOf('99999')} (expected not REJECTED)`);
+  `port for "99999"=${await portOf('99999')}`);
+// Leave the field valid: every check below saves through #sport too, and a
+// leftover 99999 makes D11e's round trip fail for a reason it never states.
+el('sport').value = '8765';
 
 // D11e round trip through the server: base url is a single value now.
 el('pname').value = 'Gamma'; el('baseurls').value = 'https://rt'; el('port').value = '9403';
@@ -238,6 +241,7 @@ listeners['priv']();
 check('D18c a bind re-enables 运行 and clears invalid',
   el('runbtn').disabled === false && el('priv').getAttribute('aria-invalid') === 'false',
   `runbtn=${el('runbtn').disabled} aria-invalid=${el('priv').getAttribute('aria-invalid')} (expected false/"false")`);
+
 
 // D4  poll has no try/catch: a dead server must not leave 运行中 on screen
 el('dot').className = 'dot on'; el('status').textContent = '运行中 pid 4242';
