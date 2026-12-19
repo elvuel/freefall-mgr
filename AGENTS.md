@@ -59,10 +59,12 @@ experiments get a conclusion too, so they are not redone.
 
 ## Syncing private to public
 
-`scripts/promote.sh F-<number>` applies one feature point to the public repo's develop
-branch. It checks the branch exists, `.probe` passes and `go build` passes, prints the
-commit list and a diff summary, then **stops for a human yes/no** — syncing is never
-automatic. Gates it enforces: build, probe, an EXPERIMENTS conclusion, no secrets.
+Promotion is human-invoked and then automatic. The human chooses the feature point;
+from there `skills/promote/SKILL.md` runs to completion without further questions:
+gates (build, probe, EXPERIMENTS entry), merge onto private develop, then merge onto
+public develop with conflicts auto-resolved, rebuild, and push. `scripts/promote.sh`
+is the same procedure as a script. Never rewrite public history; never push a feature
+branch to public directly.
 
 ## Other rules
 
