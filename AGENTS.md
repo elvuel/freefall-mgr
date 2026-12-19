@@ -40,3 +40,23 @@ usable and easy to use:
 
 The frontend is `go:embed`, so a change is only visible after a **rebuild**; acceptance
 is judged on the rebuilt page, never on the source.
+
+## Feature points
+
+Every experiment gets a unique number and a branch `F-<number>-<slug>`, and a entry in
+`docs/EXPERIMENTS.md` with four fixed sections: 编号 / 目的 / 方法 / 结果与结论. Failed
+experiments get a conclusion too, so they are not redone.
+
+**The record is part of the change, not a follow-up.** Adding or adjusting a feature
+point updates its EXPERIMENTS entry in the same commit; a promotion updates the 结果与
+结论 line in the same commit as the public push. An entry that lags the code is a defect.
+
+## Other rules
+
+- Rebuild after any `web/index.html` change; judge the rebuilt page.
+- On macOS a client rebuild drops the TCC grants (per cdhash); re-grant and restart mgr.
+- API keys live only in the user-dir profiles.json; scan history for secrets before
+  pushing to priv.
+- Bump the version and note it in EXPERIMENTS on every promotion.
+- A public hotfix enters the experiment line by cherry-pick onto develop, never by
+  rewriting develop history.
