@@ -85,6 +85,9 @@ type Manager struct {
 	// oldGangster is the old-Mac compat selector: on, the brain is the repo
 	// venv launcher instead of an installed Freefall.app.
 	oldGangster bool
+	// freefallRepo is where the old-gangster brain's venv lives; empty falls
+	// back to $HOME/projects/freefall inside the launcher.
+	freefallRepo string
 }
 
 func defaultStorePath() (string, error) {
@@ -222,6 +225,11 @@ func (m *Manager) Env(p Profile) []string {
 	// The brain is python; without this its stdout follows the console
 	// codepage (GBK on zh Windows) and the log lines carry invalid UTF-8.
 	env = append(env, "PYTHONIOENCODING=utf-8")
+	// The old-gangster launcher reads this to find its venv; empty means the
+	// launcher's own $HOME/projects/freefall default.
+	if m.freefallRepo != "" {
+		env = append(env, "FREEFALL_REPO="+m.freefallRepo)
+	}
 	// Background runs default to 6 turns; a save sequence needs more.
 	turn := m.maxTurns
 	if turn <= 0 {

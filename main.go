@@ -26,6 +26,7 @@ func main() {
 	watchdog := flag.String("watchdog", "", "看门狗模式：等这个 pid 死，然后杀掉端口上的 brain")
 	oldGangster := flag.Bool("old-gangster", false,
 		"老 Mac 特例（macOS 13 / x86_64 / Swift 5.8）：大脑用仓库 venv 启动器，而非 installed Freefall.app")
+	repo := flag.String("freefall-repo", "", "freefall 检出路径（old-gangster 大脑的 venv 来源；留空用 $HOME/projects/freefall）")
 	flag.Parse()
 	if *watchdog != "" {
 		pid, _ := strconv.Atoi(*watchdog)
@@ -48,6 +49,7 @@ func main() {
 	// The flag forces it on; otherwise the environment decides: an old Mac
 	// defaults to the compat stack until the checkbox says otherwise.
 	m.SetOldGangster(*oldGangster || detectOldGangster())
+	m.freefallRepo = *repo
 	// Whatever path main exits by, the brains and runs it started go with it.
 	shutdown := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
