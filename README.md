@@ -22,7 +22,7 @@ go build -o freefall-mgr .    # on Windows: -o freefall-mgr.exe
 
 Flags: `-addr` listen address, `-brain` / `-client` to point at the two
 executables, `-open=false` to skip the browser. Reproduction and structure:
-[REPRODUCE.md](REPRODUCE.md). 中文版：[README.zh.md](README.zh.md).
+[docs/REPRODUCE.md](docs/REPRODUCE.md). 中文版：[README.zh.md](README.zh.md).
 
 `-old-gangster` is the old-Mac special case (macOS 13 / x86_64 / Swift 5.8): the
 brain becomes [scripts/dev-brain.sh](scripts/dev-brain.sh), which runs the
@@ -34,6 +34,10 @@ the flag off and picks up the installed app as usual; Windows is unaffected.
 at any clone of `elvuel/freefall` (branch `og`) when it is not in the default
 place. Why the branch and the whole old-Mac effort exists:
 [docs/og-branch-old-mac.md](docs/og-branch-old-mac.md).
+
+Full per-OS operations manual (quick start, prepare scripts, flags, modes, TCC,
+troubleshooting): [docs/OPERATIONS.md](docs/OPERATIONS.md).
+中文版：[docs/OPERATIONS.zh.md](docs/OPERATIONS.zh.md).
 
 ## Two executables, not one
 
@@ -89,7 +93,7 @@ Readiness is not "the process is alive": we wait for the brain to print
 `POST /api/activate?name=`, `POST /api/keys`, `POST /api/serve/start?name=&port=`,
 `POST /api/serve/stop`, `POST /api/run`, `POST /api/run/stop`,
 `POST /api/log/clear`, `GET /api/import`. Full documentation with examples,
-parameters and constraints: [API.md](API.md).
+parameters and constraints: [docs/API.md](docs/API.md).
 
 ## Binding model: brain vs run
 

@@ -20,7 +20,9 @@ go build -o freefall-mgr .    # Windows 上改成 -o freefall-mgr.exe
 ```
 
 参数：`-addr` 监听地址，`-brain` / `-client` 指定两个可执行文件，`-open=false` 不开浏览器。
-复现与结构见 [REPRODUCE.md](REPRODUCE.md)。
+复现与结构见 [docs/REPRODUCE.md](docs/REPRODUCE.md)。
+分系统操作手册（快速上手、准备脚本、flags、模式、TCC、排查）：
+[docs/OPERATIONS.zh.md](docs/OPERATIONS.zh.md)。
 
 ## 两个可执行文件，不是一个
 
