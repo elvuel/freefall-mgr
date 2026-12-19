@@ -5,9 +5,10 @@
 ## F-0 私有仓基础设施
 
 - **目的**：把实验线从公共仓剥离：建私有仓、定分支模型、立记录与同步规则。
-- **方法**：建 `elvuel/freefall-mgr-private`；本地一树双 remote（origin 公共 / priv 私有）；
-  分支模型 main（稳定）/ develop（实验）/ `F-<n>-<slug>`（功能点）；AGENTS.md 写死
-  记录与同步规则；`skills/promote/SKILL.md` 做晋级指令；本文件做实验记录。
+- **方法**：建 `elvuel/freefall-mgr-private`；两个独立 clone（私有树 origin 指私有仓、
+  公共树 origin 只指公共仓，不是一树双 remote）；分支模型 main 单线 +
+  `F-<n>-<slug>` 功能点分支；AGENTS.md 写死记录与同步规则；
+  `skills/promote/SKILL.md` 做晋级指令；本文件做实验记录。
 - **结果与结论**：已落地。私有仓 main 已推；promote 经 F-1 验证可用；
   晋级路径为私有 main → 公共 main，develop 线已废（见 AGENTS.md 晋级规则 5）。
 
